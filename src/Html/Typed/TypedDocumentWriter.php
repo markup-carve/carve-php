@@ -97,7 +97,7 @@ final class TypedDocumentWriter
             $definitions = $definitions || ($notes && $child instanceof Footnote);
         }
 
-        return [$definitions, $notes ? (new FootnotesPlace())->in($doc->children) : null];
+        return [$definitions, $notes && !$this->r->isFragment ? (new FootnotesPlace())->in($doc->children) : null];
     }
 
     /**
@@ -106,7 +106,7 @@ final class TypedDocumentWriter
      */
     private function notesSection(Document $doc, bool $definitions): ?string
     {
-        if ($this->inline->profile?->notes === false) {
+        if ($this->r->isFragment || $this->inline->profile?->notes === false) {
             return null;
         }
         // A mark inside a definition no mark reaches still numbers its note (RenderState scans the whole tree).
@@ -125,7 +125,7 @@ final class TypedDocumentWriter
      */
     private function metadataTemplates(Document $doc): ?TypedMetadataTemplates
     {
-        if (!$this->r->o->roundtrip) {
+        if (!$this->r->o->roundtrip || $this->r->isFragment) {
             return null;
         }
         $own = [];
@@ -144,7 +144,7 @@ final class TypedDocumentWriter
      */
     private function snippetTemplates(Document $doc): ?TypedSnippetTemplates
     {
-        if (!$this->r->o->roundtrip) {
+        if (!$this->r->o->roundtrip || $this->r->isFragment) {
             return null;
         }
         $own = [];

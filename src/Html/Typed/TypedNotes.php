@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 
 /**
@@ -257,6 +258,28 @@ final class TypedNotes
     public function titleId(Admonition|Directive $admonition): ?string
     {
         return $this->titleIds[spl_object_id($admonition)] ?? null;
+    }
+
+    /**
+     * The title ids in the notes section by object id, in the order of the section.
+     *
+     * @return array<int, string>
+     */
+    public function sectionTitles(): array
+    {
+        $ids = [];
+        $nodes = $this->placing === null ? [] : [$this->placing];
+        foreach ($this->notes as $note) {
+            array_push($nodes, ...(new NodeWalker($note))->walk());
+        }
+        foreach ($nodes as $node) {
+            $id = $this->titleIds[spl_object_id($node)] ?? null;
+            if ($id !== null) {
+                $ids[spl_object_id($node)] = $id;
+            }
+        }
+
+        return $ids;
     }
 
     /**

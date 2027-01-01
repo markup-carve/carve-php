@@ -80,6 +80,10 @@ final class TypedDiffRenderer
      */
     private ?LinkNoteMarks $linkNotes = null;
 
+    private ?DefinitionRuns $runs = null;
+
+    private ?DiffNotes $notes = null;
+
     /**
      * @var array<int, \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer> The renderers without heading sections, old first.
      */
@@ -128,8 +132,10 @@ final class TypedDiffRenderer
                 return $this->documentHtml($this->nextHtml, $this->next, $this->nextView);
             }
             $this->oldTitleIds();
+            $this->notes = $this->diffNotes();
+            $this->runs = new DefinitionRuns($this->next);
             $html = $this->documentSteps($this->old->children, $this->next->children);
-            $notes = $this->diffNotes();
+            $notes = $this->notes->behind();
             if ($notes !== '') {
                 $html .= ($html === '' ? '' : "\n") . $notes;
             }
@@ -176,16 +182,21 @@ final class TypedDiffRenderer
         if (!$node instanceof BlockContent) {
             throw new UnsupportedNode();
         }
-        // A note definition writes nothing in place; its note is in the notes section diffNotes() compares.
+        // A note definition writes nothing in place; its note is in the section DiffNotes compares.
         if ($node instanceof Footnote) {
             return '';
         }
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $view = $deleted || $oldLive ? $this->oldView : $this->nextView;
         $definitions = ($deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions)->for($node);
-        $html = $this->markup->withoutNotes(
-            $this->documentHtml($this->renderer($deleted, $inner), $doc->withChildren([$node, ...$definitions]), $view),
-        );
+        $renderer = $this->renderer($deleted, $inner);
+        // A definition beside the node is there for its references; the place of its run writes its template.
+        $renderer->isFragment = true;
+        try {
+            $html = $this->documentHtml($renderer, $doc->withChildren([$node, ...$definitions]), $view);
+        } finally {
+            $renderer->isFragment = false;
+        }
 
         return $deleted ? $this->markup->inert($html) : $html;
     }
@@ -308,7 +319,13 @@ final class TypedDiffRenderer
      */
     private function documentHtml(TypedHtmlRenderer $renderer, Document $doc, TypedDiffView $view): string
     {
-        $out = $renderer->renderLogged($doc, $view->includes, resolution: $view->resolution, targets: $view->document)
+        $out = $renderer->renderLogged(
+            $doc,
+            $view->includes,
+            resolution: $view->resolution,
+            targets: $view->document,
+            copyCarriers: $view->carriers,
+        )
             ?? throw new UnsupportedNode();
         if ((new TypedRenderLosses($renderer->o, []))->fail($out->losses)) {
             throw new CarveRenderError();
@@ -511,14 +528,14 @@ final class TypedDiffRenderer
     {
         $steps = $this->nodes->align($this->nodeList($a), $this->nodeList($b));
         if (!$this->nextHtml->o->sections) {
-            return implode("\n", array_filter(array_map($this->blockStep(...), $steps), static fn (string $x): bool => $x !== ''));
+            return implode("\n", array_filter(array_map($this->documentStep(...), $steps), static fn (string $x): bool => $x !== ''));
         }
         $sections = new DiffSections($this->markup);
         foreach ($steps as $step) {
             if ($this->appendHeadingStep($step, $sections)) {
                 continue;
             }
-            $html = $this->blockStep($step);
+            $html = $this->documentStep($step);
             if ($html !== '') {
                 $sections->add($html);
             }
@@ -553,16 +570,69 @@ final class TypedDiffRenderer
         return true;
     }
 
-    private function diffNotes(): string
+    private function diffNotes(): DiffNotes
     {
-        $before = $this->markup->notes($this->documentHtml($this->nextHtml, $this->old, $this->oldView));
-        $after = $this->markup->notes($this->documentHtml($this->nextHtml, $this->next, $this->nextView));
-        if ($before === $after) {
-            return $after;
-        }
-        $deleted = $this->markup->notes($this->documentHtml($this->oldHtml, $this->old, $this->oldView));
+        $after = $this->notesHtml($this->nextHtml, $this->next, $this->nextView);
+        // C2-H-156: a title id counts the titles of the whole document, so the old section takes those of the after one.
+        $old = (new TypedNotes($this->old, resolution: $this->oldView->resolution))->sectionTitles();
+        $next = (new TypedNotes($this->next, resolution: $this->nextView->resolution))->sectionTitles();
+        $this->nextHtml->diffTitleIds(count($old) === count($next) ? array_combine(array_keys($old), $next) : []);
+        $live = $this->notesHtml($this->nextHtml, $this->old, $this->oldView);
+        $this->nextHtml->diffTitleIds([]);
 
-        return $this->markup->replaced($this->markup->inert($deleted), $after);
+        return new DiffNotes(
+            $this,
+            $this->markup,
+            $live,
+            fn (): string => $this->markup->inert($this->notesHtml($this->oldHtml, $this->old, $this->oldView)),
+            $after,
+            $this->old,
+            $this->next,
+        );
+    }
+
+    /**
+     * The notes section of a document, moved out of the heading sections around it, or the empty string.
+     */
+    private function notesHtml(TypedHtmlRenderer $renderer, Document $doc, TypedDiffView $view): string
+    {
+        $renderer->notesSection = ['', 0];
+        $this->documentHtml($renderer, $doc, $view);
+        [$html, $depth] = $renderer->notesSection;
+
+        return $this->markup->indent($html, -$depth);
+    }
+
+    /**
+     * C2-H-222: the blocks of a directive that stands on one side only, as its render writes them before the notes.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $children
+     * @param bool $deleted
+     */
+    public function placedBlocks(array $children, bool $deleted): string
+    {
+        $out = [];
+        foreach ($this->nodeList($children) as $child) {
+            $html = $this->fragment($child, $deleted, inner: true);
+            if ($html !== '') {
+                $out[] = $html;
+            }
+        }
+
+        return implode("\n", $out);
+    }
+
+    private function documentStep(DiffStep $step): string
+    {
+        $run = $this->runs?->at($step->next);
+        if ($run === null) {
+            return $this->notes?->at($step) ?? $this->blockStep($step);
+        }
+        $this->nextHtml->startsTree = $step->next === ($this->next->children[0] ?? null);
+        $html = $run === [] ? '' : $this->documentHtml($this->nextHtml, $this->next->withChildren($run), $this->nextView);
+        $this->nextHtml->startsTree = true;
+
+        return $step->kind === DiffStepKind::Same ? $html : $this->markup->mark(DiffStepKind::New, $html, true);
     }
 
     public function blockStep(DiffStep $step, bool $inner = false): string

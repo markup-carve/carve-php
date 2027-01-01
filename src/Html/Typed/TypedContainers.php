@@ -39,7 +39,7 @@ final class TypedContainers
      *
      * @return array<string>
      */
-    private function titleAndLabel(?array $title, ?string $label, int $depth, ?string $titleId = null): array
+    public function titleAndLabel(?array $title, ?string $label, int $depth, ?string $titleId = null): array
     {
         $out = [];
         if ($title !== null) {

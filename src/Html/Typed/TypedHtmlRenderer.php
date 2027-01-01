@@ -81,7 +81,7 @@ final class TypedHtmlRenderer
 
     private TypedIncludes $includes;
 
-    private TypedContainers $containers;
+    public TypedContainers $containers;
 
     private TypedCarriers $carriers;
 
@@ -96,6 +96,25 @@ final class TypedHtmlRenderer
      * The paragraph among the document's own blocks being written, which writes nothing once a profile empties it.
      */
     public ?Paragraph $documentParagraph = null;
+
+    /**
+     * Whether the document is one block of a diff with the definitions it names: it writes no roundtrip template
+     * (C2-H-178, C2-H-216, C2-H-226) and no notes, which none of its directives places (C2-H-158).
+     */
+    public bool $isFragment = false;
+
+    /**
+     * The notes section written last and its depth, which a diff reads, since raw HTML may hold a section like it.
+     *
+     * @var array{string, int}
+     */
+    public array $notesSection = ['', 0];
+
+    /**
+     * Whether the document starts a tree and not a part behind other blocks, so its first frontmatter block may have the
+     * bare opener (C2-W-052).
+     */
+    public bool $startsTree = true;
 
     private AttrWriter $aw;
 
@@ -244,7 +263,10 @@ final class TypedHtmlRenderer
             $this->shiftLoss($doc);
             $losses = $this->inline->withDefinitions($this->log->losses());
 
-            return new TypedRendered($this->codeBlocks->withHostedCode($html), $losses, escapedRaw: $this->log->escapedRaw);
+            $html = $this->codeBlocks->withHostedCode($html);
+            $this->notesSection[0] = $this->codeBlocks->withHostedCode($this->notesSection[0]);
+
+            return new TypedRendered($html, $losses, escapedRaw: $this->log->escapedRaw);
         } catch (UnsupportedNode) {
             return null;
         } finally {

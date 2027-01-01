@@ -31,6 +31,13 @@ final readonly class DiffMarkup
     private const INERT_ATTRIBUTE = '/\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)="[^"]*"/';
 
     /**
+     * Attributes that note the source of a node and say nothing of its content.
+     *
+     * @var string
+     */
+    private const ANNOTATION = '/\s(?:data-source-line|data-carve-snippet(?:-mark|-scope)?|data-carve-footnote-label)="[^"]*"/';
+
+    /**
      * C2-H-021: a heading below level six is a `div` with the heading role.
      *
      * @var string
@@ -61,11 +68,6 @@ final readonly class DiffMarkup
      * @var string
      */
     private const DEL = '<del class="carve-diff">';
-
-    /**
-     * @var string
-     */
-    private const NOTES = '<section role="doc-endnotes"';
 
     /**
      * Character classes of C2-H-221 in test order; the rest is the fourth class.
@@ -127,10 +129,23 @@ final readonly class DiffMarkup
      */
     public function inert(string $html): string
     {
+        return $this->withoutAttributes(self::INERT_ATTRIBUTE, $html);
+    }
+
+    /**
+     * `$html` without the annotations of `roundtrip` and `sourceLines`, to compare what it shows.
+     */
+    public function unannotated(string $html): string
+    {
+        return $this->withoutAttributes(self::ANNOTATION, $html);
+    }
+
+    private function withoutAttributes(string $pattern, string $html): string
+    {
         return $this->replaceMatches(
             '/<[A-Za-z][^>]*>/',
             $html,
-            static fn (string $tag): string => preg_replace(self::INERT_ATTRIBUTE, '', $tag) ?? $tag,
+            static fn (string $tag): string => preg_replace($pattern, '', $tag) ?? $tag,
         );
     }
 
@@ -140,38 +155,6 @@ final readonly class DiffMarkup
     public function escapeHost(string $html): string
     {
         return str_replace("\u{00A0}", '&nbsp;', htmlspecialchars($html, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'));
-    }
-
-    public function withoutNotes(string $html): string
-    {
-        $start = strrpos($html, self::NOTES);
-        if ($start === false) {
-            return $html;
-        }
-        $end = strpos($html, '</section>', $start);
-
-        return $end === false ? $html : rtrim(substr($html, 0, $start)) . substr($html, $end + 10);
-    }
-
-    /**
-     * The endnote section of a document render, or the empty string.
-     */
-    public function notes(string $html): string
-    {
-        $start = strrpos($html, self::NOTES);
-        if ($start === false) {
-            return '';
-        }
-        $depth = 0;
-        preg_match_all('~</?section\\b[^>]*>~', $html, $tags, PREG_OFFSET_CAPTURE, $start);
-        foreach ($tags[0] as [$tag, $at]) {
-            $depth += str_starts_with($tag, '</') ? -1 : 1;
-            if ($depth === 0) {
-                return substr($html, $start, $at + strlen($tag) - $start);
-            }
-        }
-
-        return '';
     }
 
     /**

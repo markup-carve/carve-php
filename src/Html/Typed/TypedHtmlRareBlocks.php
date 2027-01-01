@@ -170,7 +170,7 @@ trait TypedHtmlRareBlocks
     /**
      * C2-H-215: the roundtrip carriers of a copy paragraph, or ''.
      */
-    private function copyCarriers(Paragraph $node): string
+    public function copyCarriers(Paragraph $node): string
     {
         if (!$this->o->roundtrip) {
             return '';
