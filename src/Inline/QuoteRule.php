@@ -22,6 +22,14 @@ final class QuoteRule
     public const NODE = 0x110000;
 
     /**
+     * A value behind an equals sign may start with punctuation, so only whitespace and the end of the content
+     * close a quote there. The pinned data has no field for this yet.
+     *
+     * @var int
+     */
+    private const EQUALS = 0x3D;
+
+    /**
      * Whether the quote behind `$previous` needs its next neighbor: only a colon and an equals sign ask for it.
      */
     public static function readsNext(int $previous): bool
@@ -39,7 +47,7 @@ final class QuoteRule
     public static function opens(int $previous, int $next): bool
     {
         if (isset(Atom::QUOTE_READS_NEXT[$previous])) {
-            return !Chars::isSpace($next) && !isset(Atom::QUOTE_CLOSES_BEFORE[$next]);
+            return !Chars::isSpace($next) && ($previous === self::EQUALS || !isset(Atom::QUOTE_CLOSES_BEFORE[$next]));
         }
 
         return Chars::isSpace($previous) || isset(Atom::QUOTE_AFTER[$previous]);
