@@ -432,7 +432,7 @@ final class TableShape
     /**
      * Whether a comment stands among the groups of a table or among the rows of one.
      */
-    private function holdsComment(Node $table): bool
+    public function holdsComment(Node $table): bool
     {
         foreach ($this->read->childList($table) as $group) {
             if ($group instanceof Comment) {
