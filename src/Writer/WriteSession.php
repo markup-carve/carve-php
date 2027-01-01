@@ -77,6 +77,11 @@ final class WriteSession
     }
 
     /**
+     * Whether the sections of the tree of the write in progress leave it with `OmittedNodes`.
+     */
+    private bool $opensSections = false;
+
+    /**
      * The marks of the paired spans whose braced opener in their text the local write leaves to the read-back.
      *
      * @var array<string, string>

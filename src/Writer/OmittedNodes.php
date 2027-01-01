@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
@@ -63,7 +64,11 @@ final class OmittedNodes
 
     private readonly HeldExtensions $held;
 
-    public function __construct(private readonly NodeRead $read)
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param bool $opensSections Whether the content of a section takes its place (`SuppliedScan::hasUncheckedSection()`).
+     */
+    public function __construct(private readonly NodeRead $read, private readonly bool $opensSections = false)
     {
         $this->lasting = new WeakMap();
         $this->slotLosses = new State([], false, false);
@@ -112,6 +117,10 @@ final class OmittedNodes
      */
     private function isWrittenAsFallback(Node $node, bool $isLast = false): bool
     {
+        if ($node instanceof Section) {
+            return $this->opensSections;
+        }
+
         return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
             : $node instanceof BlockExtension && $node->source === null)
             && (!$isLast || !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS) || !$this->endsLine($node->fallback))
@@ -267,17 +276,27 @@ final class OmittedNodes
                     if ($node instanceof SmallCaps && $this->holdsNodes($node) && ($takesNests ??= $this->takesNests($nodes))) {
                         $this->nested($node, $below);
                     }
-                    if (!$node instanceof Text && $this->isNothing($node)) {
-                        $this->held->lose($this->slotLosses, $node, $below);
-                    }
-                    if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
-                        $this->slotFields->scanSlots($node, $below);
-                    }
+                    $this->below($node, $below);
                 } elseif (!$this->read->isOmittedPair($node)) {
                     // The write of a pair without content reports what it holds.
                     $this->node($node, $below);
                 }
             }
+        }
+    }
+
+    /**
+     * Looks for the losses in `$node`, which leaves the tree.
+     */
+    private function below(Node $node, string $path): void
+    {
+        if ($node instanceof Section) {
+            $this->node($node, $path);
+        } elseif (!$node instanceof Text && $this->isNothing($node)) {
+            $this->held->lose($this->slotLosses, $node, $path);
+        }
+        if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
+            $this->slotFields->scanSlots($node, $path);
         }
     }
 

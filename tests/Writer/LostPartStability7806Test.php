@@ -22,7 +22,7 @@ final class LostPartStability7806Test extends TestCase
     #[DataProvider('stable')]
     public function testASecondWriteChangesNothing(array $blocks, string $source, array $losses): void
     {
-        $this->writesTheText($blocks, $source, $losses);
+        $this->testWritesTheText($blocks, $source, $losses);
         $this->assertSame($source, Carve::format($source));
     }
 
@@ -31,7 +31,8 @@ final class LostPartStability7806Test extends TestCase
      * @param string $source
      * @param array<string> $losses
      */
-    private function writesTheText(array $blocks, string $source, array $losses): void
+    #[DataProvider('texts')]
+    public function testWritesTheText(array $blocks, string $source, array $losses): void
     {
         $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks]));
         $written = Carve::writeWithDiagnostics($tree);
@@ -71,6 +72,33 @@ final class LostPartStability7806Test extends TestCase
             [self::node('line_block', self::node('line', $break)), $span(self::text('^[a]'), 'v')],
             "::: |\n\n:::\n\n[\\^[a]]{k=v}\n",
             ['structure-unspellable /children/0/children/0/children/0'],
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function texts(): iterable
+    {
+        $cell = ['header' => false] + self::node('table_cell', self::node('cell_paragraph', self::text('a')));
+        $caption = self::node('paragraph', self::text("b\r"), ['type' => 'soft_break'], self::text('%% x'));
+        $table = ['columns' => [['type' => 'table_column']], 'caption' => self::node('caption', $caption)]
+            + self::node('table', self::node('table_body', self::node('table_row', $cell)));
+
+        yield 'comment text in a caption in a section' => [
+            [self::node('section', $table)],
+            "| a |\n^ b\r\n  \\%% x\n",
+            ['structure-unspellable /children/0', 'field-unspellable /children/0/children/0/caption/children/0/children/0/value'],
+        ];
+
+        yield 'comment text in a caption in two sections' => [
+            [self::node('section', self::node('section', $table)), self::node('paragraph', self::text('z'))],
+            "| a |\n^ b\r\n  \\%% x\n\nz\n",
+            [
+                'structure-unspellable /children/0',
+                'structure-unspellable /children/0/children/0',
+                'field-unspellable /children/0/children/0/children/0/caption/children/0/children/0/value',
+            ],
         ];
     }
 

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
@@ -258,7 +259,7 @@ final class SplicedFallbacks
             if (!$this->omits && $node instanceof InlineExtension && $this->read->holdNothing($fallback)) {
                 $this->held += (new HeldExtensions($this->read))->in($node, $from);
             }
-            $below = $from . ($node instanceof SmallCaps ? '/children' : '/fallback');
+            $below = $from . ($node instanceof SmallCaps || $node instanceof Section ? '/children' : '/fallback');
             $isNest = isset($this->nests[$from]);
             foreach ($this->unnested($fallback, $below, $lost) as $origin => $child) {
                 $out[] = $isNest ? $this->node($child, $origin, $at . '/' . count($out), $lost) : $child;
@@ -293,7 +294,7 @@ final class SplicedFallbacks
             for ($count = count($list); $next < $count; $next++) {
                 $from = $at . '/' . $next;
                 $node = $list[$next];
-                if ($this->omits && $node instanceof SmallCaps && array_key_exists($from, $lost)) {
+                if ($this->omits && ($node instanceof SmallCaps || $node instanceof Section) && array_key_exists($from, $lost)) {
                     $this->replaced[$from] = $lost[$from];
                     array_push($open, [$list, $at, $next + 1], [$this->read->childList($node), $from . '/children', 0]);
 
@@ -335,7 +336,7 @@ final class SplicedFallbacks
     private function fallback(Node $node): ?array
     {
         if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
-            return $this->omits ? ($node instanceof SmallCaps ? $this->read->childList($node) : []) : null;
+            return $this->omits ? ($node instanceof SmallCaps || $node instanceof Section ? $this->read->childList($node) : []) : null;
         }
         $holder = $node->fallback === null && $node instanceof InlineExtension ? $this->cores?->suppliedOf($node) : $node;
         if ($holder?->fallback === null || (!$this->omits && ($node instanceof BlockExtension || $node->source === null))) {
