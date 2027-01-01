@@ -263,9 +263,6 @@ final class MarkdownHtml
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
             }
         }
-        if ($gfm && str_contains($input, '[^')) {
-            $environment->addRenderer(Paragraph::class, new NoteParagraphs(), self::PRIORITY);
-        }
         if (!$gfm) {
             self::addAbbreviationParser($environment, $abbreviations);
         }
@@ -274,6 +271,9 @@ final class MarkdownHtml
         if ($gfm && str_contains($input, '<')) {
             $tags = new GfmSemanticTags();
             $environment->addEventListener(DocumentParsedEvent::class, [$tags, 'onDocumentParsed']);
+        }
+        if (str_contains($input, '<') || ($gfm && str_contains($input, '[^'))) {
+            $environment->addRenderer(Paragraph::class, new NoteParagraphs($tags), self::PRIORITY);
         }
         $raw = new RawHtmlRenderer($sink, $assessments, $tags);
         $environment->addRenderer(FencedCode::class, new FenceLineOptionsRenderer(), self::PRIORITY);
