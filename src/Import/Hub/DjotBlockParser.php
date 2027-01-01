@@ -402,28 +402,30 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseHeading(Node $parent, array $lines, int $start): ?int
     {
-        // djot.js takes any whitespace behind the marker, the library only a space.
-        $lines[$start] = (string)preg_replace('/\A([ ]*#{1,6})\t/', '$1 ', $lines[$start]);
-        if (preg_match('/\A[ ]{0,3}(#{1,6})(?: |\z)/', $lines[$start], $opener) !== 1) {
+        if (preg_match('/\A[ ]{0,3}(#{1,6})(?:[ \t]|\z)/', $lines[$start], $opener) !== 1) {
             return parent::tryParseHeading($parent, $lines, $start);
         }
+        // A write into `$lines` would copy the whole document for each heading.
+        $own = [$this->spacedMarker($lines[$start])];
         $count = count($lines);
         for ($i = $start + 1; $i < $count && !IndentationHelper::isBlankLine($lines[$i]); $i++) {
-            $lines[$i] = (string)preg_replace('/\A([ ]*#{1,6})\t/', '$1 ', $lines[$i]);
-            if (preg_match('/\A([ ]*)((#{1,6})(?: |\z).*)\z/', $lines[$i], $bangs) === 1) {
-                $lines[$i] = strlen($bangs[1]) > 3 ? $bangs[2] : $lines[$i];
-                if ($bangs[3] !== $opener[1]) {
-                    break;
-                }
-
-                continue;
-            }
-            if ($this->startsHeadingBlock($lines[$i])) {
+            $line = $this->spacedMarker($lines[$i]);
+            $isMarked = preg_match('/\A([ ]*)((#{1,6})(?: |\z).*)\z/', $line, $bangs) === 1;
+            $own[] = $isMarked && strlen($bangs[1]) > 3 ? $bangs[2] : $line;
+            if ($isMarked ? $bangs[3] !== $opener[1] : $this->startsHeadingBlock($line)) {
                 break;
             }
         }
 
-        return parent::tryParseHeading($parent, $lines, $start);
+        return parent::tryParseHeading($parent, $own, 0);
+    }
+
+    /**
+     * djot.js takes any whitespace behind a heading marker, the library only a space.
+     */
+    private function spacedMarker(string $line): string
+    {
+        return (string)preg_replace('/\A([ ]*#{1,6})\t/', '$1 ', $line);
     }
 
     /**
