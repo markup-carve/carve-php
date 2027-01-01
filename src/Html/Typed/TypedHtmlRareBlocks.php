@@ -321,7 +321,7 @@ trait TypedHtmlRareBlocks
      */
     private function roundtripIncludes(Document $doc): void
     {
-        $stack = $doc->children;
+        $stack = array_reverse($doc->children);
         while ($stack !== []) {
             $node = array_pop($stack);
             // A block the profile degrades writes its text, which holds no include.
@@ -340,7 +340,7 @@ trait TypedHtmlRareBlocks
                 continue;
             }
             $children = get_object_vars($node)['children'] ?? null;
-            foreach (is_array($children) ? $children : [] as $child) {
+            foreach (is_array($children) ? array_reverse($children) : [] as $child) {
                 if ($child instanceof Node) {
                     $stack[] = $child;
                 }
