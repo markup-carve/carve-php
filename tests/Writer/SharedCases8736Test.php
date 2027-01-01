@@ -127,7 +127,7 @@ final class SharedCases8736Test extends TestCase
     {
         $space = ['type' => 'non_breaking_space'];
         $table = static function (array ...$inlines): array {
-            $cell = self::node('table_cell', [self::node('cell_paragraph', $inlines)], ['header' => false]);
+            $cell = self::node('table_cell', [self::node('cell_paragraph', array_values($inlines))], ['header' => false]);
             $body = self::node('table_body', [self::node('table_row', [$cell])]);
 
             return self::node('table', [$body], ['columns' => [['type' => 'table_column']]]);
@@ -148,6 +148,28 @@ final class SharedCases8736Test extends TestCase
         $lost = ['structure-unspellable /children/0'];
         $this->assertWritten([['type' => 'include', 'path' => '']], "{{ \"\" }}\n", $lost);
         $this->assertWritten([['type' => 'include', 'path' => "a\nb"]], "{{ a\nb }}\n", $lost);
+    }
+
+    /**
+     * C2-W-117, C2-W-124: raw HTML with a format that no marker spells is lost beside its attributes too.
+     */
+    public function testARawInlineThatReadsBackAsCodeIsReportedBesideItsAttributes(): void
+    {
+        $raw = ['type' => 'raw_inline', 'format' => '=1', 'value' => '<b>'];
+        $lost = 'structure-unspellable /children/0/children/0';
+        $this->assertWritten([self::node('paragraph', [$raw])], "`<b>`{==1}\n", [$lost]);
+        $raw['attrs'] = ['classes' => ['c']];
+        $this->assertWritten(
+            [self::node('paragraph', [$raw])],
+            "`<b>`{==1}\n",
+            [$lost, 'field-unspellable /children/0/children/0/attrs'],
+        );
+        $raw['format'] = 'html';
+        $this->assertWritten(
+            [self::node('paragraph', [$raw])],
+            "`<b>`{=html}\n",
+            ['field-unspellable /children/0/children/0/attrs'],
+        );
     }
 
     /**
