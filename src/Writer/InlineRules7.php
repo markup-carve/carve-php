@@ -35,7 +35,7 @@ trait InlineRules7
 
     /**
      * Pair brackets in text across emphasis and other unbracketed nodes. Nested bracketed constructs own their pairs.
-     * C2-W-094: a pair inside one text that forms a construct of its own (its label resolves, a link tail, label or
+     * C2-W-094: a pair that forms a construct of its own (its label resolves, a link tail, label or
      * brace block follows, or a caret makes it a footnote) is no balanced text and keeps its backslashes.
      * C2-I-118: where the brackets inside reach the depth cap with the bracket around them, the read-back decides
      * them, as in carve-js; the conservative write pairs none.
@@ -67,12 +67,12 @@ trait InlineRules7
         $deepest = 0;
         $walk = ['followed' => [], 'last' => null];
         $this->pairWalk($nodes, $path, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
-        foreach ($walk['followed'] as [$key, $offset, $close, $value]) {
+        foreach ($walk['followed'] as [$other, $offset, $key, $close, $value]) {
             $literal = $value[$close + 1] === Atom::OPEN
                 ? self::blankLabel($value, $close + 2, $key === $walk['last'])
                 : !$braces;
             if ($literal) {
-                $paired[$key][$offset] = true;
+                $paired[$other][$offset] = true;
                 $paired[$key][$close] = true;
             }
         }
@@ -140,13 +140,13 @@ trait InlineRules7
      *
      * @param array<mixed> $list
      * @param string $base
-     * @param array<int, array{string, int}> $open
+     * @param array<int, array{string, int, string}> $open
      * @param array<int, bool> $nested
      * @param array<string, array<int, true>> $paired
      * @param array<string, true> $labels
      * @param bool $notes
      * @param int $deepest The most brackets open at once so far.
-     * @param array{followed: array<array{string, int, int, string}>, last: string|null} $walk The pairs that form only
+     * @param array{followed: array<array{string, int, string, int, string}>, last: string|null} $walk The pairs that form only
      *   by the bracket or brace behind them, and the last node walked.
      */
     private function pairWalk(
@@ -211,13 +211,13 @@ trait InlineRules7
      *
      * @param string $value
      * @param string $key
-     * @param array<int, array{string, int}> $open
+     * @param array<int, array{string, int, string}> $open
      * @param array<int, bool> $nested
      * @param array<string, array<int, true>> $paired
      * @param array<string, true> $labels
      * @param bool $notes
      * @param int $deepest The most brackets open at once so far.
-     * @param array{followed: array<array{string, int, int, string}>, last: string|null} $walk
+     * @param array{followed: array<array{string, int, string, int, string}>, last: string|null} $walk
      */
     private static function pairText(
         string $value,
@@ -234,18 +234,20 @@ trait InlineRules7
         $brackets = Atom::OPEN . Atom::CLOSE;
         for ($i = strcspn($value, $brackets), $n = strlen($value); $i < $n; $i += 1 + strcspn($value, $brackets, $i + 1)) {
             if ($value[$i] === Atom::OPEN) {
-                $open[] = [$key, $i];
+                $open[] = [$key, $i, $value];
                 $nested[] = false;
                 $deepest = max($deepest, count($open));
             } elseif ($value[$i] === Atom::CLOSE && $open !== []) {
-                [$other, $offset] = array_pop($open);
+                [$other, $offset, $opener] = array_pop($open);
                 $inner = array_pop($nested) === true;
                 if ($nested !== []) {
                     $nested[count($nested) - 1] = true;
                 }
-                $forms = $other === $key ? self::pairForms($value, $offset, $i, $inner ? [] : $labels, $notes) : self::LITERAL_PAIR;
+                // A key across nodes holds their markup, which the labels spell otherwise.
+                $keys = $inner || $other !== $key ? [] : $labels;
+                $forms = self::pairForms($opener, $offset, $value, $i, $keys, $notes);
                 if ($forms === self::FOLLOWED_PAIR) {
-                    $walk['followed'][] = [$key, $offset, $i, $value];
+                    $walk['followed'][] = [$other, $offset, $key, $i, $value];
                 }
                 if ($forms !== self::LITERAL_PAIR) {
                     continue;
@@ -257,17 +259,18 @@ trait InlineRules7
     }
 
     /**
-     * @param string $value
+     * @param string $opener The text of the `[`, which marks may part from that of the `]`.
      * @param int $open
+     * @param string $value The text of the `]`.
      * @param int $close
      * @param array<string, true> $labels None for a pair around another pair: a key holds no bare bracket.
      * @param bool $notes
      *
      * @return int `FORMED_PAIR`, `LITERAL_PAIR`, or `FOLLOWED_PAIR` where only the `[` or `{` behind it may form one.
      */
-    private static function pairForms(string $value, int $open, int $close, array $labels, bool $notes): int
+    private static function pairForms(string $opener, int $open, string $value, int $close, array $labels, bool $notes): int
     {
-        if ($notes && (($value[$open + 1] ?? '') === Atom::CARET || ($open > 0 && $value[$open - 1] === Atom::CARET))) {
+        if ($notes && (($opener[$open + 1] ?? '') === Atom::CARET || ($open > 0 && $opener[$open - 1] === Atom::CARET))) {
             return self::FORMED_PAIR;
         }
         if ($labels !== [] && isset($labels[Chars::fold(substr($value, $open + 1, $close - $open - 1))])) {

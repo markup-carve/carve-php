@@ -57,6 +57,20 @@ final class GeneratedImport7806Test extends TestCase
             ['link-fragment-case-rewritten'],
         ];
 
+        foreach (
+            [
+                'a link' => ['<a href="v"><u>[</u><del>](u)</del></a>', '[{_\\[_}{-\\](u)-}](v)'],
+                'the outer text' => ['<a href="v">[<u>x</u>](u)</a>', '[\\[{_x_}\\](u)](v)'],
+                'a full reference' => ['<a href="v"><u>[a</u><b>][b]</b></a>', '[{_\\[a_}*\\]\\[b\\]*](v)'],
+                'an attribute block' => ['<a href="v"><u>[a</u><b>]{.b}</b></a>', '[{_\\[a_}*\\]{.b}*](v)'],
+                'a note' => ['<a href="v"><u>^[</u>]</a>', '[{_^\\[_}\\]](v)'],
+                'a span' => ['<span class="c"><u>[</u><b>](u)</b></span>', '[{_\\[_}*\\](u)*]{.c}'],
+                'a pair that forms nothing' => ['<a href="v"><u>[</u>]</a>', '[{_[_}]](v)'],
+            ] as $name => [$html, $source]
+        ) {
+            yield 'bracket pair across marks: ' . $name => [ImportFormat::Html, $html, $source . "\n", []];
+        }
+
         yield 'empty Djot heading with a tab' => [ImportFormat::Djot, "#\t\n", "\n", ['structure-unspellable']];
         yield 'Djot heading with a tab' => [ImportFormat::Djot, "#\ta\n#\tb\n", "= a\n  b\n", []];
         yield 'Djot heading of another level behind a tab' => [ImportFormat::Djot, "# a\n##\tb\n", "= a\n\n== b\n", []];
