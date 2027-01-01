@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
@@ -24,6 +25,7 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ExtensionExportTest extends TestCase
@@ -58,17 +60,40 @@ final class ExtensionExportTest extends TestCase
         );
     }
 
-    public function testAnExporterThatReplacesTheTermUsesNoDefinition(): void
+    /**
+     * @return array<string, array{0: \Closure|null, 1: string, 2: list<string>}>
+     */
+    public static function termExporters(): array
     {
-        $tree = Carve::parse("*[A]: x\n\n[:embed[A]]{abbr=x}\n", Opts::of(['extensions' => [self::inline()]]));
-        $plain = (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [self::inline()]]));
-        $definition = self::inline()->withExporter(ExportTarget::Markdown, static fn (): string => 'replaced');
-        $replaced = (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]]));
+        $dropped = ['markdown-abbreviation-dropped'];
 
-        $this->assertSame("<abbr title=\"x\">A</abbr>\n", $plain->output);
-        $this->assertSame([], $plain->codes());
-        $this->assertSame("<abbr title=\"x\">replaced</abbr>\n", $replaced->output);
-        $this->assertSame(['markdown-abbreviation-dropped'], $replaced->codes());
+        return [
+            'no exporter' => [null, 'A', []],
+            'passes the fallback on' => [static fn (TypedNode $node, ExportHost $host): string => $host->fallback(), 'A', []],
+            'writes around the fallback' => [
+                static fn (TypedNode $node, ExportHost $host): string => '[' . $host->fallback() . '](/u)', '[A](/u)', [],
+            ],
+            'replaces the term' => [static fn (): string => 'replaced', 'replaced', $dropped],
+            'reads the fallback and replaces it' => [
+                static fn (TypedNode $node, ExportHost $host): string => strtolower($host->fallback()), 'a', $dropped,
+            ],
+        ];
+    }
+
+    /**
+     * @param \Closure|null $exporter
+     * @param string $term
+     * @param list<string> $codes
+     */
+    #[DataProvider('termExporters')]
+    public function testASpanUsesADefinitionWhereTheExporterKeepsTheTerm(?Closure $exporter, string $term, array $codes): void
+    {
+        $definition = $exporter === null ? self::inline() : self::inline()->withExporter(ExportTarget::Markdown, $exporter);
+        $options = Opts::of(['extensions' => [$definition]]);
+        $result = (new MarkdownExporter())->export(Carve::parse("*[A]: x\n\n[:embed[A]]{abbr=x}\n", $options), $options);
+
+        $this->assertSame("<abbr title=\"x\">{$term}</abbr>\n", $result->output);
+        $this->assertSame($codes, $result->codes());
     }
 
     public function testTargetSpecificInlineExportAndCoreFallback(): void

@@ -106,7 +106,7 @@ final class TypedMarkdownNodes
 
     /**
      * The key of the abbreviation that is all of `$nodes`, also inside marks and links, whose content stays in place.
-     * An extension with its own exporter may write anything.
+     * Call it after they are written: an exporter may replace the content of its extension.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param \MarkupCarve\Carve\Export\Typed\TypedExporters $exporters
@@ -121,7 +121,7 @@ final class TypedMarkdownNodes
             // A note is written elsewhere, and a missing reference keeps its label as text.
             if (
                 $node instanceof InlineFootnote || ($node instanceof Link && $node->key !== null && $node->href === null)
-                || ($node instanceof InlineExtension && $exporters->has($node))
+                || ($node instanceof InlineExtension && !$exporters->keepsFallback($node))
             ) {
                 return null;
             }

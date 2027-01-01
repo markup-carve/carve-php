@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Export\ExportTarget;
+use WeakMap;
 
 /**
  * Exporter::extensionOutput() for the readonly exports: a registered extension's exporter for the target gets the
@@ -25,11 +26,19 @@ final class TypedExporters
     private array $definitions = [];
 
     /**
+     * The nodes whose exporter wrote the fallback into its output.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\InlineExtension, bool>
+     */
+    private WeakMap $kept;
+
+    /**
      * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Export\ExportTarget $target
      */
     public function __construct(private Options $o, private ExportTarget $target)
     {
+        $this->kept = new WeakMap();
         foreach ($o->extensions as $definition) {
             $this->definitions[$definition->name] = $definition;
         }
@@ -47,7 +56,22 @@ final class TypedExporters
             return $fallback();
         }
 
-        return $this->definitions[$node->name]->exporters[$this->target->value]->export($node, new ExportHost($this->target, $fallback));
+        $written = null;
+        $host = new ExportHost($this->target, static function () use ($fallback, &$written): string {
+            return $written = $fallback();
+        });
+        $output = $this->definitions[$node->name]->exporters[$this->target->value]->export($node, $host);
+        $this->kept[$node] = $written !== null && str_contains($output, $written);
+
+        return $output;
+    }
+
+    /**
+     * Whether the last output of the node holds its fallback: no exporter is registered for it, or the exporter wrote it.
+     */
+    public function keepsFallback(BlockExtension|InlineExtension $node): bool
+    {
+        return !$this->has($node) || ($this->kept[$node] ?? false);
     }
 
     /**
