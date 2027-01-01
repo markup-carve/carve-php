@@ -295,6 +295,24 @@ trait InlineRules2
     }
 
     /**
+     * What the braced comments at an edge of a span give as text: that of the outermost one that gives any.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param bool $leading
+     */
+    private function leftOfComments(array $children, bool $leading): string
+    {
+        foreach ($leading ? $children : array_reverse($children) as $node) {
+            $left = $this->behindComment($node);
+            if ($left !== '') {
+                return (string)$left;
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param \MarkupCarve\Carve\Writer\Context $c

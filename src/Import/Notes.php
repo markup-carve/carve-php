@@ -144,6 +144,7 @@ final class Notes
                 continue;
             }
             self::dropBacklinks($item);
+            (new BacklinkSpaces())->trim($item);
             $id = $item->attr('id');
             if ($id !== null && $id !== '') {
                 $context->notes[$id] = self::entry($item, $referenced[$id] ?? null, $context);

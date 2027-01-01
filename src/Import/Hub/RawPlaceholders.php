@@ -8,6 +8,8 @@ namespace MarkupCarve\Carve\Import\Hub;
  * The raw blocks a hub import sets aside, each behind a placeholder comment (C2-M-065) it swaps back after the import.
  * carve#7764: the comment spells a mark the input does not hold, so no authored comment is taken for a placeholder.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class RawPlaceholders
@@ -20,7 +22,7 @@ final class RawPlaceholders
     private string $mark;
 
     /**
-     * @var array<int, array{format: string, value: string}>
+     * @var array<int, array{format: string, value: string, title?: string}>
      */
     private array $entries = [];
 
@@ -69,9 +71,9 @@ final class RawPlaceholders
     /**
      * Sets the content aside and returns the comment that stands for it.
      */
-    public function add(string $format, string $value): string
+    public function add(string $format, string $value, ?string $title = null): string
     {
-        $this->entries[] = ['format' => $format, 'value' => $value];
+        $this->entries[] = ['format' => $format, 'value' => $value] + ($title === null ? [] : ['title' => $title]);
 
         return '<!--' . $this->mark . '-' . (count($this->entries) - 1) . '-->';
     }
@@ -104,7 +106,7 @@ final class RawPlaceholders
     /**
      * The content behind a comment's text, such as a parsed comment node's data.
      *
-     * @return array{format: string, value: string}|null
+     * @return array{format: string, value: string, title?: string}|null
      */
     public function fromCommentData(string $data): ?array
     {
@@ -120,7 +122,7 @@ final class RawPlaceholders
     /**
      * The content behind a whole comment, `<!--...-->`, followed by a line feed when `$lineEnd` is set.
      *
-     * @return array{format: string, value: string}|null
+     * @return array{format: string, value: string, title?: string}|null
      */
     public function fromComment(string $text, bool $lineEnd): ?array
     {
@@ -135,5 +137,31 @@ final class RawPlaceholders
         }
 
         return $this->fromCommentData(substr($text, 4, -3));
+    }
+
+    /**
+     * The raw block with attributes that a code block with `$value` stands for, or `$node` itself.
+     *
+     * @param array<DecodedValue> $node
+     * @param string $value
+     *
+     * @return array<DecodedValue>
+     */
+    public function attributed(array $node, string $value): array
+    {
+        $kept = $this->fromComment($value, true);
+        if ($kept === null) {
+            return $node;
+        }
+        if (isset($kept['title'])) {
+            $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+            $keyValues = is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [];
+            $node['attrs'] = ['keyValues' => [...$keyValues, ['title', $kept['title']]]] + $attrs;
+        }
+        // `data-carve-label` names a code block; a raw block has no label.
+        unset($node['groupLabel']);
+        $value = str_ends_with($kept['value'], "\n") ? $kept['value'] : $kept['value'] . "\n";
+
+        return ['type' => 'raw_block', 'format' => $kept['format'], 'value' => $value] + $node;
     }
 }

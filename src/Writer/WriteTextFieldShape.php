@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -598,6 +599,11 @@ trait WriteTextFieldShape
             }
         }
 
+        $heading = $this->headingOfCaps($tree, $path);
+        if ($heading !== null) {
+            return [$entry, (new LossEntry())->node($heading[1], $heading[0])];
+        }
+
         $marker = $this->emptyMarkerOwner($tree, $path);
         if ($marker instanceof ListItem && $marker->task !== null) {
             // The checkbox becomes literal paragraph text, losing the task independently.
@@ -614,6 +620,25 @@ trait WriteTextFieldShape
         }
 
         return [$marker === null ? $entry : $this->lostTextNode($entry, $path)];
+    }
+
+    /**
+     * C2-A-175, C2-W-057: the heading whose only content is the text at `$path` in small caps, which are written as it.
+     *
+     * @return array{string, \MarkupCarve\Carve\Ast\Node\Heading}|null The heading behind its path.
+     */
+    private function headingOfCaps(Node $tree, string $path): ?array
+    {
+        $suffix = '/children/0';
+        do {
+            if (!str_ends_with($path, $suffix)) {
+                return null;
+            }
+            $path = substr($path, 0, -strlen($suffix));
+            $owner = $this->nodeAt($tree, $path);
+        } while ($owner instanceof SmallCaps && !isset($owner->children[1]));
+
+        return $owner instanceof Heading && $this->endsMarkerLine($owner) ? [$path, $owner] : null;
     }
 
     private function withLostTextShape(WriteResult $written, Node $tree): WriteResult
@@ -703,6 +728,13 @@ trait WriteTextFieldShape
         $actual = $this->nodeRead->nodes($readOwner, $slot);
         if ($expected === null || $actual === null || count($expected) === count($actual)) {
             return null;
+        }
+        // Where the owner reads back without the empty text, only the field of the text is lost.
+        unset($expected[(int)substr($textPath, $index + 1)]);
+        if ($slot === 'children' && $this->nodeRead->kind($owner) === $this->nodeRead->kind($readOwner) && $expected !== []) {
+            if ($this->readEqual($this->nodeRead->withChildren($owner, array_values($expected)), $readOwner)) {
+                return null;
+            }
         }
 
         return [$ownerPath, $owner];

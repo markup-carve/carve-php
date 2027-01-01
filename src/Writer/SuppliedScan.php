@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\TableCell;
@@ -35,6 +36,10 @@ final class SuppliedScan
     private bool $hasUnhosted = false;
 
     private bool $mayOmit = false;
+
+    private bool $hasSection = false;
+
+    private bool $holdsCr = false;
 
     private bool $hasSplitTexts = false;
 
@@ -90,7 +95,16 @@ final class SuppliedScan
      */
     public function mayOmit(): bool
     {
-        return $this->mayOmit;
+        return $this->mayOmit || $this->hasUncheckedSection();
+    }
+
+    /**
+     * C2-W-088: whether a section can stand around a CR at a line end. The writer checks the escapes beside such a CR block by
+     * block, and a section, which no source holds, would be one block that never reads back.
+     */
+    public function hasUncheckedSection(): bool
+    {
+        return $this->hasSection && $this->holdsCr;
     }
 
     /**
@@ -145,6 +159,7 @@ final class SuppliedScan
     {
         $this->feedsCellLine = $this->feedsCellLine || ($this->inCell && str_contains($text->value, "\n"));
         $this->mayOmit = $this->mayOmit || $text->value === '';
+        $this->holdsCr = $this->holdsCr || str_ends_with($text->value, "\r");
         $this->hasUnhosted = $this->hasUnhosted || $text->attrs !== null || $text->lang !== null || $text->dir !== null
             || $text->data !== null;
     }
@@ -168,6 +183,7 @@ final class SuppliedScan
         if ($this->inCell && str_contains($this->read->value($node), "\n")) {
             $this->feedsCellLine = true;
         }
+        $this->hasSection = $this->hasSection || $node instanceof Section;
         $this->mayOmit = $this->mayOmit || ($this->inLine && $this->read->isLineComment($node))
             || ($node instanceof InlineExtension || $node instanceof BlockExtension
             ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []
@@ -175,7 +191,8 @@ final class SuppliedScan
         $this->mayHoldBlankBody = $this->mayHoldBlankBody || ($this->isBody($node) && $this->bodies->mayChange($node))
             || (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
-            || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
+            || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null))
+            || $this->read->isBreakWithFields($node);
         if ($node instanceof TableCell) {
             $this->hasSpans = $this->hasSpans || $node->colspan > 1 || $node->rowspan > 1;
             $this->hasWideSpans = $this->hasWideSpans || $node->colspan > NodeRead::WRITTEN_COLSPAN;

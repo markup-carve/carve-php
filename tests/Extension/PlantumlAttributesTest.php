@@ -12,7 +12,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-X-024: the extension node holds the attributes of the claimed fence, so its element writes them.
+ * C2-X-024: the extension node holds the attributes of the claimed fence, so its element writes them. C2-X-071: an
+ * authored role or name replaces the generated one.
  */
 final class PlantumlAttributesTest extends TestCase
 {
@@ -22,7 +23,7 @@ final class PlantumlAttributesTest extends TestCase
     public static function fences(): array
     {
         return [
-            'plain' => ["```plantuml\nA\n```\n", "<pre class=\"plantuml\">A\n</pre>", []],
+            'plain' => ["```plantuml\nA\n```\n", "<pre class=\"plantuml\" role=\"img\" aria-label=\"plantuml\">A\n</pre>", []],
             'authored' => [
                 "{#id .class aria-label=\"Login flow\" data-x=1 onclick=evil() :de}\n```plantuml \"Demo\"\nA\n```\n",
                 '<pre id="id" class="plantuml class" lang="de" title="Demo" aria-label="Login flow" data-x="1" role="img">' . "A\n</pre>",
@@ -30,13 +31,17 @@ final class PlantumlAttributesTest extends TestCase
             ],
             'authored title and role' => [
                 "{title=T role=figure}\n```puml \"Demo\"\nA\n```\n",
-                "<pre class=\"uml\" title=\"T\" role=\"figure\">A\n</pre>",
+                "<pre class=\"uml\" title=\"T\" role=\"figure\" aria-label=\"uml\">A\n</pre>",
                 ['css_class' => 'uml'],
             ],
-            'empty name' => ["{aria-label=\"\"}\n```plantuml\nA\n```\n", "<pre class=\"plantuml\" aria-label=\"\">A\n</pre>", []],
+            'empty name' => [
+                "{aria-label=\"\"}\n```plantuml\nA\n```\n",
+                "<pre class=\"plantuml\" aria-label=\"\" role=\"img\">A\n</pre>",
+                [],
+            ],
             'blank name' => [
                 "{aria-labelledby=\" \"}\n```plantuml\nA\n```\n",
-                "<pre class=\"plantuml\" aria-labelledby=\" \">A\n</pre>",
+                "<pre class=\"plantuml\" aria-labelledby=\" \" role=\"img\">A\n</pre>",
                 [],
             ],
             'name by id' => [
@@ -46,7 +51,8 @@ final class PlantumlAttributesTest extends TestCase
             ],
             'captioned' => [
                 "{#id .class}\n```plantuml\nA\n```\n^ Cap\n",
-                "<figure id=\"id\" class=\"class\">\n  <pre class=\"plantuml\">A\n</pre>\n  <figcaption>Cap</figcaption>\n</figure>",
+                "<figure id=\"id\" class=\"class\">\n  <pre class=\"plantuml\" role=\"img\" aria-label=\"plantuml\">A\n"
+                    . "</pre>\n  <figcaption>Cap</figcaption>\n</figure>",
                 [],
             ],
         ];

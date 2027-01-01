@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Snippet\SlotRefusals;
 use SplObjectStorage;
 
 /**
@@ -29,9 +31,24 @@ final class TypedStandIns
      */
     public array $refusals = [];
 
+    public readonly SlotRefusals $slots;
+
     public function __construct()
     {
+        $this->slots = new SlotRefusals();
         $this->authored = new SplObjectStorage();
+    }
+
+    /**
+     * Records a refused use, once for the slots and the fallback of an extension. A use in the value of a snippet has
+     * the position of the use that brought it in.
+     */
+    public function refuse(TypedSnippetRefusal $refusal, ?Position $pos, bool $inFallback): void
+    {
+        $pos = $refusal->authored->pos ?? $pos;
+        if (!$this->slots->repeats($pos->startOffset ?? -1, $pos->endOffset ?? -1, $refusal->message ?? '', $inFallback)) {
+            $this->refusals[] = $refusal;
+        }
     }
 
     public function set(Node|InlineContent $placed, Node|InlineContent $authored): void

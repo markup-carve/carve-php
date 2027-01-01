@@ -28,8 +28,8 @@ final class BlankLineSoftBreakTest extends TestCase
         return [
             'two soft breaks' => [[$a, $soft, $soft, $b], "a\n\nb\n", [$at(2)]],
             'a line of only spaces' => [[$a, $soft, $spaces('  '), $soft, $b], "a\n\nb\n", [$at(3)]],
-            'a soft break first' => [[$soft, $b], "\nb\n", [$at(0)]],
-            'a soft break after spaces only' => [[$spaces(' '), $soft, $b], "\nb\n", [$at(1)]],
+            'a soft break first' => [[$soft, $b], "b\n", [$at(0)]],
+            'a soft break after spaces only' => [[$spaces(' '), $soft, $b], "b\n", [$at(1)]],
             'a soft break last' => [[$a, $soft], "a\n", [$at(1)]],
             'a soft break after a hard break' => [[$a, $hard, $soft, $b], "a\\\n\nb\n", [$at(2)]],
             'a hard break after a soft break' => [[$a, $soft, $hard, $b], "a\n\\\nb\n", []],

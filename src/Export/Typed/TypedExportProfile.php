@@ -262,7 +262,7 @@ final class TypedExportProfile
     /**
      * C2-H-163: whether a link outside any other is written as its text because its destination is denied.
      */
-    public function refuses(Link $node): bool
+    public function refuses(Autolink|Link $node): bool
     {
         return $this->name === RenderProfile::Comment && !UrlPolicy::passes($node->href ?? '', $this->o);
     }
@@ -333,7 +333,7 @@ final class TypedExportProfile
     private function reportsSilent(object $node): bool
     {
         return $node instanceof Comment || $node instanceof LinkReferenceDefinition || $node instanceof Footnote
-            || $node instanceof CitationDefinition || $node instanceof Frontmatter;
+            || $node instanceof CitationDefinition || $node instanceof SnippetDefinition || $node instanceof Frontmatter;
     }
 
     /**

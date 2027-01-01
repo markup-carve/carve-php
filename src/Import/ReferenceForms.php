@@ -404,7 +404,7 @@ final class ReferenceForms
                 ];
             }
             foreach (array_keys($defined) as $key) {
-                $blocks[] = ['type' => 'link_reference_definition', 'key' => $key, 'namespace' => 'link', 'href' => '/'];
+                $blocks[] = ['type' => 'link_reference_definition', 'key' => (string)$key, 'namespace' => 'link', 'href' => '/'];
             }
             self::strip($blocks);
             $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $blocks];

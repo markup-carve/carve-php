@@ -143,8 +143,14 @@ trait HubImporterBodies
             $value = $node['value'] ?? null;
             $type = $node['type'] ?? null;
             $kept = null;
-            if (($type === 'raw_block' || $type === 'raw_inline') && is_string($value)) {
-                $kept = $raw->fromComment($value, $type === 'raw_block');
+            $isBlock = $type === 'raw_block';
+            if (($isBlock || $type === 'raw_inline') && is_string($value)) {
+                $kept = $raw->fromComment($value, $isBlock);
+            }
+            if ($type === 'code_block' && !$gfm && is_string($value)) {
+                $nodes[$i] = $raw->attributed($node, $value);
+
+                continue;
             }
             $comment = $gfm ? (new GfmComments())->native($node, $kept) : null;
             if ($comment !== null) {

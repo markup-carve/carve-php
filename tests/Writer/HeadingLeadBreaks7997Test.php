@@ -116,7 +116,7 @@ final class HeadingLeadBreaks7997Test extends TestCase
         yield 'break with a language in a list item' => [
             self::item(self::heading('{"type":"soft_break","lang":"fr"}', self::A)),
             "- == a\n",
-            [$lost . '0/children/0/children/0', 'field-unspellable /children/0/children/0/children/0/children/0/lang'],
+            [$lost . '0/children/0/children/0'],
         ];
 
         yield 'break in small caps in a list item' => [
@@ -148,7 +148,7 @@ final class HeadingLeadBreaks7997Test extends TestCase
         yield 'break with attributes and a language' => [
             self::heading('{"type":"soft_break","attrs":{"id":"b"},"lang":"fr"}', self::A),
             "== a\n",
-            [$lost . '0', 'field-unspellable /children/0/children/0/attrs'],
+            [$lost . '0'],
         ];
 
         yield 'loss behind the break' => [

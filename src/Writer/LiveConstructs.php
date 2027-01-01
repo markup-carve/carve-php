@@ -6,12 +6,14 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Autolink;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Image;
@@ -62,7 +64,6 @@ final class LiveConstructs
         'table_row' => true,
         'table_cell' => true,
         'table_column' => true,
-        'caption' => true,
         'caption_number' => true,
         'citation' => true,
         'ruby_pair' => true,
@@ -70,6 +71,11 @@ final class LiveConstructs
         'small_caps' => true,
         'ruby' => true,
     ];
+
+    /**
+     * @var string
+     */
+    public const BRACED_COMMENT = 'braced comment';
 
     /**
      * Types that act on the page or take content over.
@@ -300,6 +306,9 @@ final class LiveConstructs
         if ($node instanceof RawInline || $node instanceof RawBlock) {
             $found[] = $make($this->keys->verbatim('raw ' . $node->format, $node->value), LivePart::Raw);
         }
+        if ($node instanceof Comment && $node->form === CommentForm::Braced) {
+            $found[] = $make(self::BRACED_COMMENT, LivePart::Node, false);
+        }
         if ($node instanceof Code) {
             $found[] = $make($this->keys->verbatim('code', $node->value), LivePart::Code, false);
         } elseif (!$node instanceof RawInline && !isset(self::PLAIN[$type->value])) {
@@ -317,7 +326,7 @@ final class LiveConstructs
     private function nameOf(Node $node): string
     {
         $read = new NodeRead();
-        foreach (['name', 'path', 'kind', 'href', 'key'] as $field) {
+        foreach (['name', 'path', 'kind', 'key', 'href'] as $field) {
             $name = $read->string($node, $field);
             if ($name !== null) {
                 return mb_strtolower($name);

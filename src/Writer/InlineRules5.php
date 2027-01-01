@@ -420,7 +420,7 @@ trait InlineRules5
             NodeType::Code => $this->spanValue($node, $path, $c, ''),
             NodeType::LiteralInline => $this->spanValue($node, $path, $c, Atom::LITERAL),
             NodeType::Math => $this->spanValue($node, $path, $c, $this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH),
-            NodeType::RawInline => $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $this->read->str($node, 'format') . '}',
+            NodeType::RawInline => $this->rawInline($node, $path, $c),
             NodeType::Autolink => $this->autolink($node, $path, $c),
             NodeType::Comment => $this->comment($node, $path, $c, $next),
             NodeType::CriticComment => $this->criticComment($node, $path, $c),
@@ -539,7 +539,7 @@ trait InlineRules5
     ): bool {
         $mark = self::PAIRED[$type->value] ?? '';
         if (is_bool($form)) {
-            if ($form) {
+            if ($form || !$this->leftLetsOpen($children, $mark)) {
                 return false;
             }
             if ($this->bareFits($inner, $mark, $around[0], $around[1])) {
@@ -582,7 +582,8 @@ trait InlineRules5
             return '';
         }
         // C2-I-026 also hides comments outside the pair when testing its delimiters.
-        $hidden = $this->isBracedComment($children[0]) && $this->visibleChildPastComments($children, true) === null;
+        $hidden = $this->isBracedComment($children[0]) && $this->visibleChildPastComments($children, true) === null
+            && $this->leftOfComments($children, true) === '';
         $prev = $hidden || $this->isFlankPast($this->commentBefore, $this->visibleLast, $mark) ? $this->visibleLast : $c->last;
         if ($hidden || $this->isFlankPast($this->commentBehind, $this->visibleNext, $mark)) {
             $next = $this->visibleNext;

@@ -40,6 +40,11 @@ final class GfmTextEmails implements InlineParserInterface
     private const SCHEME = 'mailto:';
 
     /**
+     * @var string
+     */
+    private const XMPP = 'xmpp:';
+
+    /**
      * @var array<\MarkupCarve\Carve\Import\Hub\ReferencedText>
      */
     private array $references = [];
@@ -55,7 +60,7 @@ final class GfmTextEmails implements InlineParserInterface
     public function parse(InlineParserContext $context): bool
     {
         $text = Html5EntityDecoder::decode($context->getFullMatch());
-        if (strspn($text, self::LOCAL . '@:') === 0) {
+        if (strspn($text, self::LOCAL . '@:/') === 0) {
             return false;
         }
         $context->getCursor()->advanceBy($context->getFullMatchLength());
@@ -125,12 +130,11 @@ final class GfmTextEmails implements InlineParserInterface
             if ($address === null) {
                 continue;
             }
-            [$start, $end] = $address;
+            [$start, $end, $scheme] = $address;
             $email = substr($text, $start, $end - $start);
-            $scheme = $this->hasScheme($text, $start, $from) ? self::SCHEME : '';
             $before = substr($text, $from, $start - strlen($scheme) - $from);
             $last = $this->after($last, new Text($before));
-            $last = $this->after($last, new Link(self::SCHEME . $email, $scheme . $email));
+            $last = $this->after($last, new Link(($scheme ?: self::SCHEME) . $email, $scheme . $email));
             $from = $end;
         }
         if ($from > 0) {
@@ -150,7 +154,7 @@ final class GfmTextEmails implements InlineParserInterface
     }
 
     /**
-     * @return array{int, int}|null Start and end of the address around the `@` at `$at`.
+     * @return array{int, int, string}|null Start and end of the address around the `@` at `$at`, and the scheme before it.
      */
     private function address(string $text, int $at, int $from): ?array
     {
@@ -165,21 +169,32 @@ final class GfmTextEmails implements InlineParserInterface
             $dot = true;
             $end++;
         }
-        if ($start === $at || !$dot || ($text[$end] ?? '') === '@' || !ctype_alpha($text[$end - 1])) {
+        if ($start === $at || !$dot || ($text[$end] ?? '') === '@') {
             return null;
         }
+        $scheme = $this->schemeBefore($text, $start, $from);
+        if ($scheme === self::XMPP && ($text[$end] ?? '') === '/') {
+            $resource = rtrim(substr($text, $end + 1, strspn($text, self::ALNUM . '@.-_', $end + 1)), '.-_');
+            if ($resource !== '') {
+                return [$start, $end + 1 + strlen($resource), $scheme];
+            }
+        }
 
-        return [$start, $end];
+        return ctype_alpha($text[$end - 1]) ? [$start, $end, $scheme] : null;
     }
 
     /**
-     * Whether an authored `mailto:` stands right before the address and is no tail of a longer word.
+     * The authored scheme right before the address that is no tail of a longer word, or an empty string.
      */
-    private function hasScheme(string $text, int $start, int $from): bool
+    private function schemeBefore(string $text, int $start, int $from): string
     {
-        $scheme = $start - strlen(self::SCHEME);
+        foreach ([self::SCHEME => self::LOCAL, self::XMPP => self::ALNUM] as $scheme => $word) {
+            $at = $start - strlen($scheme);
+            if ($at >= $from && substr_compare($text, $scheme, $at, strlen($scheme)) === 0) {
+                return $at === 0 || strspn($text, $word, $at - 1, 1) === 0 ? $scheme : '';
+            }
+        }
 
-        return $scheme >= $from && substr($text, $scheme, strlen(self::SCHEME)) === self::SCHEME
-            && ($scheme === 0 || strspn($text, self::LOCAL, $scheme - 1, 1) === 0);
+        return '';
     }
 }

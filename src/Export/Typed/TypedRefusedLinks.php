@@ -5,18 +5,21 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\Autolink;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
- * C2-H-163: a refused link outside any other is its text in the Markdown export, one text with the text beside it.
+ * C2-H-163: a refused link or autolink outside any other is its text in the Markdown export, one text with the text beside it.
  *
  * @internal
  */
 final class TypedRefusedLinks
 {
     /**
-     * @var array<int, array<\MarkupCarve\Carve\Ast\Node\Link>> Object id of a text => the refused links it stands for.
+     * Object id of a text => the refused links it stands for.
+     *
+     * @var array<int, array<\MarkupCarve\Carve\Ast\Node\Autolink|\MarkupCarve\Carve\Ast\Node\Link>>
      */
     private array $refused = [];
 
@@ -39,8 +42,8 @@ final class TypedRefusedLinks
         $text = null;
         $links = [];
         foreach ($list as $node) {
-            $isRefused = $node instanceof Link && $this->isResolved($node) && $profile->refuses($node);
-            if ($isRefused) {
+            $isLink = $node instanceof Autolink || ($node instanceof Link && $this->isResolved($node));
+            if ($isLink && $profile->refuses($node)) {
                 $links[] = $node;
                 if ($text === null) {
                     $last = end($out);
@@ -70,7 +73,7 @@ final class TypedRefusedLinks
 
     /**
      * @param string $text
-     * @param array<\MarkupCarve\Carve\Ast\Node\Link> $links The links it stands for, which are reported where it is written.
+     * @param array<\MarkupCarve\Carve\Ast\Node\Autolink|\MarkupCarve\Carve\Ast\Node\Link> $links Reported where the text is written.
      */
     private function refusedText(string $text, array $links): Text
     {

@@ -14,8 +14,8 @@
     "includes in a quote and a list": {
         "html": "<blockquote><p>x</p></blockquote>\n<ul data-carve-tight>\n  <li>x\n    <p>y</p>\n  </li>\n</ul>",
         "diagnostics": [
-            "{\"code\":\"include-expanded-roundtrip\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Include \\\"b.crv\\\" was expanded, so the roundtrip HTML holds the included content and not the directive.\",\"path\":\"\\/children\\/1\\/children\\/0\\/children\\/0\",\"range\":{\"startOffset\":17,\"endOffset\":28}}",
-            "{\"code\":\"include-expanded-roundtrip\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Include \\\"a.crv\\\" was expanded, so the roundtrip HTML holds the included content and not the directive.\",\"path\":\"\\/children\\/0\\/children\\/0\",\"range\":{\"startOffset\":2,\"endOffset\":13}}"
+            "{\"code\":\"include-expanded-roundtrip\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Include \\\"a.crv\\\" was expanded, so the roundtrip HTML holds the included content and not the directive.\",\"path\":\"\\/children\\/0\\/children\\/0\",\"range\":{\"startOffset\":2,\"endOffset\":13}}",
+            "{\"code\":\"include-expanded-roundtrip\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Include \\\"b.crv\\\" was expanded, so the roundtrip HTML holds the included content and not the directive.\",\"path\":\"\\/children\\/1\\/children\\/0\\/children\\/0\",\"range\":{\"startOffset\":17,\"endOffset\":28}}"
         ]
     },
     "include in a degraded quote": {

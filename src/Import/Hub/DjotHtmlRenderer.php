@@ -138,7 +138,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
             return Sink::rawInline($node->getFormat(), $node->getContent());
         }
         if ($node instanceof RawBlock && $this->sink !== null) {
-            return $this->sink->rawBlock($node->getFormat(), $node->getContent()) . "\n";
+            return $this->rawBlock($node, $this->sink);
         }
         // Carve generates its own section ids, so only an authored id is written.
         $html = $node instanceof Heading ? $this->renderAuthoredHeading($node) : parent::renderNode($node);
@@ -147,6 +147,21 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         return $html;
+    }
+
+    /**
+     * A raw block with attributes stands in a `<pre>`, so they are read as those of a code block.
+     */
+    private function rawBlock(RawBlock $node, Sink $sink): string
+    {
+        $title = $node->getAttribute('title');
+        $attrs = $this->renderAttributesExcluding($node, ['title']);
+        if ($attrs === '' && $title === null) {
+            return $sink->rawBlock($node->getFormat(), $node->getContent()) . "\n";
+        }
+        $placeholder = $sink->rawBlock($node->getFormat(), $node->getContent(), $title === null ? null : (string)$title);
+
+        return '<pre' . $attrs . '><code>' . $this->escape($placeholder) . "\n</code></pre>\n";
     }
 
     /**

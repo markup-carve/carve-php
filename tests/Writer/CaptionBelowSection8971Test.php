@@ -334,13 +334,13 @@ final class CaptionBelowSection8971Test extends TestCase
         ];
     }
 
-    public function testATextThatReadsAsACommentOnlyInTheSectionKeepsItsReport(): void
+    public function testATextThatReadsAsACommentOnlyInTheSectionKeepsItsBackslash(): void
     {
         $table = self::table(self::paragraph(self::text("b\r"), self::soft(), self::text('%% x')));
         [$source, $losses] = self::written(self::section($table));
 
-        self::assertSame("| a |\n^ b\r\n%% x\n", $source);
-        self::assertContains('field /0/0/caption/0/2/value', $losses);
+        self::assertSame("| a |\n^ b\r\n  \\%% x\n", $source);
+        self::assertSame(['structure /0', 'field /0/0/caption/0/0/value'], $losses);
     }
 
     public function testEachCaptionIsReportedAtItsOwnPlace(): void

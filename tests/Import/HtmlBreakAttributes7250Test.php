@@ -153,10 +153,10 @@ final class HtmlBreakAttributes7250Test extends TestCase
         ));
     }
 
-    public function testABreakWithLangAndDirReportsOneField(): void
+    public function testABreakWithLangAndDirReportsBothFields(): void
     {
         self::assertSame(
-            [['field-unspellable', '/children/0/children/1/lang']],
+            [['field-unspellable', '/children/0/children/1/lang'], ['field-unspellable', '/children/0/children/1/dir']],
             self::entries(Carve::importDocument('<p>a<br lang="de" dir="rtl">b</p>')),
         );
     }

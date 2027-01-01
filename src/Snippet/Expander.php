@@ -137,6 +137,8 @@ final class Expander
      */
     private bool $inFallback = false;
 
+    private SlotRefusals $slotRefusals;
+
     private int $copyCount = 0;
 
     /**
@@ -163,6 +165,7 @@ final class Expander
     {
         $this->registry = self::registry($doc);
         $this->scopes = new FileScopes($doc);
+        $this->slotRefusals = new SlotRefusals();
         $this->depth = self::$testLimits['snippetDepth'] ?? self::DEPTH;
         $this->limit = self::$testLimits['snippetNodes'] ?? self::NODES;
         $this->budget = self::budgetOf($doc);
@@ -564,7 +567,10 @@ final class Expander
     {
         $out = self::spelled($use);
         $this->place($list, $at, $use, $authored, [$out]);
-        $this->losses[] = [$code, $authored->start >= 0 ? $authored : $out, $message ?? Message::fill($code, $slots)];
+        $message ??= Message::fill($code, $slots);
+        if (!$this->slotRefusals->repeats($authored->start, $authored->end, $message, $this->inFallback)) {
+            $this->losses[] = [$code, $authored->start >= 0 ? $authored : $out, $message];
+        }
     }
 
     /**
@@ -636,8 +642,12 @@ final class Expander
         $captions = $node->kind === NodeType::IncludeNode && $node->children !== null ? new CaptionUses() : null;
         $captions?->pair($node);
         $outer = $this->inFallback;
-        self::eachList($node, function (array &$nodes, string $field) use ($outer): void {
+        $place = $this->slotRefusals->place();
+        self::eachList($node, function (array &$nodes, string $field) use ($outer, $place): void {
             $this->inFallback = $outer || $field === 'fallback';
+            if ($this->inFallback) {
+                $this->slotRefusals->enterFallback($place, $outer);
+            }
             $this->walkRange($nodes, 0, count($nodes));
         }, skipCaption: $captions !== null);
         $this->inFallback = $outer;

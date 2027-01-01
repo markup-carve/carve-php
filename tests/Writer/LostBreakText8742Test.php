@@ -115,22 +115,22 @@ final class LostBreakText8742Test extends TestCase
             ['/0/2/0/0'],
         ];
 
-        yield 'a quote behind a lost term' => [
+        yield 'a quote behind a term with a lost break' => [
             new DefinitionList([$term($soft, $c), $quote, $b]),
-            "::\n   \\*c*\n: > \\*a*\n: \\*b*\n",
-            ['/0'],
+            ":: \\*c*\n: > \\*a*\n: \\*b*\n",
+            ['/0/0/0'],
         ];
 
-        yield 'a comment behind a lost term' => [
+        yield 'a comment behind a term with a lost break' => [
             new DefinitionList([$term($soft, $c), $b, new Comment(CommentForm::Line, 'c'), $b]),
-            "::\n   \\*c*\n: \\*b*\n\n%% c\n: \\*b*\n",
-            ['/0', '/0/2'],
+            ":: \\*c*\n: \\*b*\n\n%% c\n: \\*b*\n",
+            ['/0/0/0', '/0/2'],
         ];
 
         yield 'attributes of a description' => [
             new DefinitionList([$term($soft, $c), $b, $entry(new Paragraph([$a], attrs: new Attributes(id: 'b')))]),
-            "::\n   \\*c*\n: \\*b*\n: {#b}\n  \\*a*\n",
-            ['/0'],
+            ":: \\*c*\n: \\*b*\n: {#b}\n  \\*a*\n",
+            ['/0/0/0'],
         ];
 
         yield 'a paragraph without children, which is left out' => [
@@ -164,8 +164,8 @@ final class LostBreakText8742Test extends TestCase
 
         yield 'a first term that starts with the break' => [
             new DefinitionList([$term($soft, $a), $b]),
-            "::\n   \\*a*\n: \\*b*\n",
-            ['/0'],
+            ":: \\*a*\n: \\*b*\n",
+            ['/0/0/0'],
         ];
 
         yield 'a first term of a soft break' => [new DefinitionList([$term($soft), $b]), ":: %%\n: \\*b*\n", ['/0/0']];

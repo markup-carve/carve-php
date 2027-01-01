@@ -207,12 +207,11 @@ final class TypedProfile
         }
         while ($stack !== []) {
             [$node, $level, $inDegraded, $parent] = array_pop($stack);
-            // C2-N-090: a definition writes nothing at its place; a use writes its copy, judged where it is written. A
-            // degraded block writes the text of the copy (TypedSnippets::text()).
-            if ($node instanceof SnippetUse && !$inDegraded && $this->verdict($node, $level, $strict) === null) {
-                return false;
-            }
             if ($node instanceof SnippetDefinition || $node instanceof SnippetUse) {
+                if (!$inDegraded && !$this->placesSnippet($node, $this->verdict($node, $level, $strict), $parent)) {
+                    return false;
+                }
+
                 continue;
             }
             if (!$inDegraded) {
@@ -250,6 +249,21 @@ final class TypedProfile
         }
 
         return true;
+    }
+
+    /**
+     * C2-N-090: a definition writes nothing at its place, and is reported there outside the profile (C2-H-129); a use writes
+     * its copy, judged where it is written. A degraded block writes the text of the copy (TypedSnippets::text()). False
+     * where the engine path has to.
+     */
+    private function placesSnippet(SnippetDefinition|SnippetUse $node, ?bool $verdict, ?object $parent): bool
+    {
+        if ($node instanceof SnippetUse || $verdict !== false) {
+            return $verdict !== null || $node instanceof SnippetDefinition;
+        }
+        $this->degraded[spl_object_id($node)] = 0;
+
+        return $this->places($parent);
     }
 
     /**
@@ -401,7 +415,7 @@ final class TypedProfile
     private function silentlyReported(object $node): bool
     {
         return $node instanceof Comment || $node instanceof LinkReferenceDefinition || $node instanceof Frontmatter
-            || $node instanceof CitationDefinition;
+            || $node instanceof CitationDefinition || $node instanceof SnippetDefinition;
     }
 
     /**

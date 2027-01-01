@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Import of shapes that generated input found.
+ */
+final class GeneratedImport7806Test extends TestCase
+{
+    /**
+     * @return iterable<string, array{\MarkupCarve\Carve\Option\ImportFormat, string, string, list<string>}>
+     */
+    public static function imports(): iterable
+    {
+        $carrier = static fn (string $attrs, string $lang): string => '<p><a href="/u" data-carve-ref="l" data-carve-ref-attrs="'
+            . $attrs . '" lang="' . $lang . '">a</a></p>';
+
+        yield 'definition language beside a lang that is no tag' => [
+            ImportFormat::Html, $carrier('{:en}', 'en_US'), "[a][l]{lang=en_US}\n\n{:en}\n[l]: /u\n", [],
+        ];
+
+        yield 'definition language that hides its own lang key' => [
+            ImportFormat::Html, $carrier('{:en lang=en_US}', 'en_US'), "[a][l]{lang=en_US}\n\n{:en lang=en_US}\n[l]: /u\n", [],
+        ];
+
+        yield 'definition with a lang key alone' => [
+            ImportFormat::Html, $carrier('{lang=en_US}', 'en_US'), "[a][l]\n\n{lang=en_US}\n[l]: /u\n", [],
+        ];
+
+        yield 'collapsed reference beside the key 1' => [
+            ImportFormat::Html,
+            '<a href=u data-carve-ref=1>x</a> <a href=v data-carve-ref=- data-carve-ref-collapsed>-</a>',
+            "[x][1] [-][]\n\n[1]: u\n\n[-]: v\n",
+            [],
+        ];
+
+        foreach ([ImportFormat::Markdown, ImportFormat::Gfm] as $format) {
+            yield 'denied autolink in ' . $format->value => [
+                $format, "<javascript:x> <https://a.b>\n", "javascript:x <https://a.b>\n", ['import-destination-denied'],
+            ];
+        }
+
+        yield 'heading behind an open comment in raw HTML' => [
+            ImportFormat::Gfm,
+            "- <h1>q</h1>\n  <!-- x\n\n# Foo\n\n[l](#FOO)\n",
+            "- ```=html\n  <h1>q</h1>\n  <!-- x\n  ```\n\n= Foo\n\n[l](#Foo)\n",
+            ['link-fragment-case-rewritten'],
+        ];
+
+        yield 'empty Djot heading with a tab' => [ImportFormat::Djot, "#\t\n", "\n", ['structure-unspellable']];
+        yield 'Djot heading with a tab' => [ImportFormat::Djot, "#\ta\n#\tb\n", "= a\n  b\n", []];
+        yield 'Djot heading of another level behind a tab' => [ImportFormat::Djot, "# a\n##\tb\n", "= a\n\n== b\n", []];
+        yield 'text beside a code block that loses its title' => [
+            ImportFormat::Djot,
+            "::: |\n</#sec> ^2\n\n``` \"T\"\n",
+            "\\::: |\n\\</\\#sec> ^2\n\n```\n```\n",
+            ['field-unspellable'],
+        ];
+
+        yield 'Djot tab behind a run in a paragraph' => [ImportFormat::Djot, "a\n#\tb\n", "a\n#\tb\n", []];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
+     * @param string $input
+     * @param string $source
+     * @param list<string> $codes
+     */
+    #[DataProvider('imports')]
+    public function testTheImport(ImportFormat $format, string $input, string $source, array $codes): void
+    {
+        $result = Carve::importDocument($input, host: new PhpImport(from: $format));
+
+        self::assertSame($source, $result->source);
+        $losses = array_filter(
+            $result->diagnostics,
+            static fn (Diagnostic $d): bool => $d->channel !== Channel::ImportAssessment,
+        );
+        self::assertSame($codes, array_values(array_map(static fn (Diagnostic $d): string => $d->code->value, $losses)));
+    }
+}

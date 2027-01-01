@@ -170,10 +170,10 @@ final class StandingHosts9560Test extends TestCase
 
         $strong = self::node('paragraph', self::node('strong', ['type' => 'text', 'value' => 's']), ['type' => 'text', 'value' => '']);
 
-        yield 'not a table with an empty text behind a mark in its caption' => [
+        yield 'a table with an empty text behind a mark in its caption' => [
             [$lost, ['caption' => self::node('caption', $strong)] + self::table('a')],
             "| a |\n^ *s*\n",
-            ['structure /0', 'structure /1'],
+            ['structure /0', 'structure /1/caption/0/1'],
         ];
     }
 

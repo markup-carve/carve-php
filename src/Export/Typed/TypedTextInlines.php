@@ -448,6 +448,11 @@ final class TypedTextInlines implements TypedXrefText
     private function autolink(Autolink $node): string
     {
         $text = $this->clean($node->text ?? $node->href);
+        if ($this->ansi && $this->linkDepth === 0 && $this->profile?->refuses($node) === true) {
+            $this->destination($node->href, $node);
+
+            return $text;
+        }
 
         return $this->linkDepth > 0 ? $text : $this->style($text, AnsiText::UNDERLINE . AnsiText::FG_BLUE);
     }

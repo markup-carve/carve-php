@@ -151,7 +151,7 @@ trait DocumentHtml
 
     private function roundtripIncludes(): void
     {
-        $stack = $this->doc->children ?? [];
+        $stack = array_reverse($this->doc->children ?? []);
         while ($stack !== []) {
             $node = array_pop($stack);
             if ($node->type === 'include' && $node->children !== null) {
@@ -167,7 +167,7 @@ trait DocumentHtml
 
                 continue;
             }
-            foreach ($node->children ?? [] as $child) {
+            foreach (array_reverse($node->children ?: $node->fallbackNodes()) as $child) {
                 $stack[] = $child;
             }
         }

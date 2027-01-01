@@ -437,8 +437,10 @@ final class TypedMarkdownSnippets
         if ($this->strip) {
             return $this->claimedFence($node) ?? new Div($this->blocks($node->fallback));
         }
+        $place = $this->standIns->slots->place();
         $children = $this->blocks($node->children);
         $slots = $this->slots($node->slots);
+        $this->standIns->slots->enterFallback($place, $this->copier->isInFallback());
         $fallback = $this->copier->inFallback(fn () => $this->blocks($node->fallback));
         $node = $children === $node->children ? $node : $node->withChildren($children);
         $node = $slots === $node->slots ? $node : $node->withSlots($slots);
@@ -676,7 +678,8 @@ final class TypedMarkdownSnippets
     private function refuse(Node $placed, SnippetUse $source, SnippetUse $use): void
     {
         $message = $this->budget->message($this->refusal, $use->name, $this->depth);
-        $this->standIns->refusals[] = new TypedSnippetRefusal($this->refusal, $placed, $source, $this->authoredUse($use), $message);
+        $refusal = new TypedSnippetRefusal($this->refusal, $placed, $source, $this->authoredUse($use), $message);
+        $this->standIns->refuse($refusal, $use->pos, $this->copier->isInFallback());
     }
 
     /**

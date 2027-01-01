@@ -132,13 +132,13 @@ final class HeadingFragmentRewrite
 
         $reason = $id === $alias ? 'the one heading id it matches without regard to case' : 'the id of the heading with that GitHub anchor';
 
-        return [$this->encoded($id), $reason];
+        return [self::encoded($id), $reason];
     }
 
     /**
      * An id as a destination writes it: printable non-ASCII stays, the rest is percent-encoded as in carve-js.
      */
-    private function encoded(string $id): string
+    public static function encoded(string $id): string
     {
         if (preg_match('/[^A-Za-z0-9_-]/', $id) !== 1) {
             return $id;

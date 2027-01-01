@@ -71,6 +71,48 @@ final class DirectoryImportTest extends TestCase
         );
     }
 
+    /**
+     * The report for a file with `$source` beside one with the heading "Über uns". C2-T-003 leaves the folder import open;
+     * the entries are those of carve-js.
+     *
+     * @return array{sourceFormat: string, files: list<array{links: list<array<string, string>>}>}
+     */
+    private function reportOf(string $source): array
+    {
+        file_put_contents($this->root . '/src/a.md', $source);
+        file_put_contents($this->root . '/src/b.md', "# \u{DC}ber uns\n");
+        [$status] = self::call(['--from', 'gfm', '--directory', $this->root . '/src', '--output', $this->root . '/dst']);
+        self::assertSame(0, $status);
+        $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true);
+        self::assertIsArray($report);
+
+        /** @var array{sourceFormat: string, files: list<array{links: list<array<string, string>>}>} */
+        return $report;
+    }
+
+    public function testReportsTheSourceFormat(): void
+    {
+        $report = $this->reportOf("[a](b.md)\n");
+        self::assertSame('gfm', $report['sourceFormat']);
+    }
+
+    public function testReportsWhyADestinationIsUnresolved(): void
+    {
+        $report = $this->reportOf("[a](../x.md) [b](#%zz) [c](<>)\n");
+        self::assertSame(
+            ['outside source directory', 'invalid URL encoding'],
+            array_column($report['files'][0]['links'], 'reason'),
+        );
+        self::assertCount(2, $report['files'][0]['links']);
+    }
+
+    public function testARespelledFragmentKeepsItsLetters(): void
+    {
+        $report = $this->reportOf("[d](b.md#\u{FC}ber-uns)\n");
+        self::assertSame('rewritten', $report['files'][0]['links'][0]['status']);
+        self::assertStringContainsString("[d](b.crv#\u{DC}ber-uns)", (string)file_get_contents($this->root . '/dst/a.crv'));
+    }
+
     public function testConvertsTreeRewritesLinksCopiesAssetsAndReports(): void
     {
         mkdir($this->root . '/src/sub');

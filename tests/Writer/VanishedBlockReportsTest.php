@@ -232,7 +232,7 @@ final class VanishedBlockReportsTest extends TestCase
             [self::leaf(self::BREAK), self::leaf('b', self::BREAK), self::leaf("[z](u)\r", '"', self::BREAK, "a\r")],
             "\n\n\nb\n\n\\[z](u)\r\\\"\na\r\n",
             [
-                'structure-unspellable /children/0',
+                'structure-unspellable /children/0/children/0',
                 'structure-unspellable /children/1/children/1',
                 'field-unspellable /children/2/children/3/value',
             ],

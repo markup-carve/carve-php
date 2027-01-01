@@ -57,7 +57,7 @@ final class LeadBreakAttributes7984Test extends TestCase
         yield 'break with attributes' => [
             [self::named(['type' => 'soft_break', 'attrs' => ['id' => 'b']], self::text('z'))],
             "{#a}\nz\n",
-            [$lost . '0', 'field-unspellable /children/0/children/0/attrs'],
+            [$lost . '0'],
         ];
 
         yield 'loss behind the break' => [
@@ -114,7 +114,7 @@ final class LeadBreakAttributes7984Test extends TestCase
     }
 
     /**
-     * The attribute line also spells the language, and the first field of a dropped break is reported with it.
+     * The attribute line also spells the language, and the report of a dropped break covers its fields.
      */
     #[DataProvider('languages')]
     public function testTheLanguageReadsBackOrIsReported(string $block, string $source, string $losses): void
@@ -145,12 +145,12 @@ final class LeadBreakAttributes7984Test extends TestCase
         yield 'break with a language' => [
             '"attrs":{"id":"a"},"children":[{"type":"soft_break","lang":"fr","dir":"rtl"},' . $a . ']',
             "{#a}\na\n",
-            $first . ' ' . $first . '/lang',
+            $first,
         ];
 
         yield 'direction only' => [
             '"dir":"rtl","children":[{"type":"soft_break"},' . $a . ']',
-            "\na\n",
+            "a\n",
             '/children/0/dir ' . $first,
         ];
     }
@@ -188,10 +188,10 @@ final class LeadBreakAttributes7984Test extends TestCase
 
         $this->assertSame("> x\n^ z\n", $written->source);
         $break = '/children/0/caption/children/0/children/1';
-        $this->assertSame([$break, $break . '/lang'], array_column($written->diagnostics, 'path'));
+        $this->assertSame([$break], array_column($written->diagnostics, 'path'));
     }
 
-    public function testWithoutAttributesTheBlankLineStays(): void
+    public function testWithoutAttributesNoBlankLineStays(): void
     {
         $tree = Carve::decodeTree((string)json_encode([
             'type' => 'document',
@@ -199,7 +199,7 @@ final class LeadBreakAttributes7984Test extends TestCase
             'children' => [['type' => 'paragraph', 'children' => [self::SOFT, self::text('... a')]]],
         ]));
 
-        $this->assertSame("\n\\... a\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame("\\... a\n", Carve::writeWithDiagnostics($tree)->source);
     }
 
     /**
