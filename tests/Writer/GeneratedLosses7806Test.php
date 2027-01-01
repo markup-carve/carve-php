@@ -38,6 +38,72 @@ final class GeneratedLosses7806Test extends TestCase
      */
     public static function trees(): iterable
     {
+        $comment = ['type' => 'comment', 'form' => 'braced', 'value' => '%}'];
+        $value = 'field-unspellable /children/0/children/0/value';
+
+        yield 'code behind a comment that ends early, in front of a break' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        $comment,
+                        ['type' => 'code', 'value' => 'x'],
+                        ['type' => 'soft_break'],
+                        ['type' => 'text', 'value' => 'y'],
+                    ],
+                ],
+            ],
+            "{% %} %}`x`\ny\n",
+            [$value],
+        ];
+
+        yield 'text behind a comment that ends early, with a line feed of its own' => [
+            [['type' => 'paragraph', 'children' => [$comment, ['type' => 'text', 'value' => "x\ny"]]]],
+            "{% %} %}x\ny\n",
+            [$value, 'field-unspellable /children/0/children/1/value'],
+        ];
+
+        $cell = [
+            'type' => 'table_cell',
+            'header' => false,
+            'children' => [['type' => 'cell_paragraph', 'children' => [['type' => 'emphasis', 'children' => [$comment]]]]],
+        ];
+
+        yield 'mark of a cell that holds only a comment that ends early' => [
+            [
+                [
+                    'type' => 'table',
+                    'columns' => [['type' => 'table_column']],
+                    'children' => [['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => [$cell]]]]],
+                    'caption' => [
+                        'type' => 'caption',
+                        'children' => [['type' => 'paragraph', 'children' => [['type' => 'strong', 'children' => [$comment]]]]],
+                    ],
+                ],
+            ],
+            "| {/{% %} %}/} |\n^ {*{% %} %}*}\n",
+            [
+                'field-unspellable /children/0/children/0/children/0/children/0/children/0/children/0/children/0/value',
+                'field-unspellable /children/0/caption/children/0/children/0/children/0/value',
+            ],
+        ];
+
+        yield 'text behind a comment that ends early, in front of a break' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        $comment,
+                        ['type' => 'text', 'value' => 'x'],
+                        ['type' => 'soft_break'],
+                        ['type' => 'text', 'value' => 'y'],
+                    ],
+                ],
+            ],
+            "{% %} %}x\ny\n",
+            [$value, 'field-unspellable /children/0/children/1/value'],
+        ];
+
         yield 'columns of a table without rows, beside a comment' => [
             [
                 [

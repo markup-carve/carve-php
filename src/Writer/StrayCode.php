@@ -75,6 +75,8 @@ final readonly class StrayCode
 
         $standing = $hosts->reporting((new StandingTexts($this->read))->settled($tree, $hosts));
 
+        $standing = $standing->reporting((new StandingBesideComments($this->read))->settled($tree, $standing));
+
         $moved = (new MovedFields($this->read))->with($tree, $standing);
         $moved = $standing->reporting((new FrontCommentBlanks($this->read))->with($tree, $moved));
 
