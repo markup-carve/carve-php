@@ -18,14 +18,14 @@ final readonly class DjotAttributeRun
      * @param int $lines How many lines a taken run spans, or a refused run read before djot.js gave up on it.
      * @param string $source
      * @param bool $dedented Whether a line without the indentation refused the run.
-     * @param bool $failed Whether djot.js gave up on the run at the end of its last line, and not on the line below.
+     * @param int $blanks How many blank lines below its lines djot.js reads with the run.
      */
     private function __construct(
         public bool $taken,
         public int $lines,
         private string $source,
         public bool $dedented = false,
-        public bool $failed = false,
+        public int $blanks = 0,
     ) {
     }
 
@@ -33,9 +33,10 @@ final readonly class DjotAttributeRun
      * @param array<string> $lines
      * @param int $start
      * @param \Closure(int): int $column The source column of the text of a line.
-     * @param (\Closure(int): bool)|null $goesOn Whether the container goes on below the last line, with a blank line.
+     * @param \Closure(int, bool): array{int, bool} $blanks The blank lines below a line that an open group reads, and
+     *     whether the last of them refuses it. The second argument tells whether the group failed before.
      */
-    public static function at(array $lines, int $start, Closure $column, ?Closure $goesOn = null): self
+    public static function at(array $lines, int $start, Closure $column, Closure $blanks): self
     {
         $state = 'scan';
         $source = '';
@@ -43,7 +44,7 @@ final readonly class DjotAttributeRun
         for ($at = $start; $at < $count; $at++) {
             $line = ltrim(DjotAttributeLines::untag($lines[$at]), " \t");
             if ($at > $start && (trim($line) === '' || $column($at) <= $column($start))) {
-                return new self(false, $at - $start, $source, trim($line) !== '');
+                return new self(false, $at - $start, $source, trim($line) !== '', $blanks($at - 1, false)[0]);
             }
             $line = rtrim($line, "\r\n") . "\n";
             $source .= $line;
@@ -59,13 +60,19 @@ final readonly class DjotAttributeRun
                 return new self(false, 0, $source);
             }
 
-            // djot.js closes a run that fails before the end of its container's last line as a complete one.
-            return $state === 'fail' && !$endsLine && $at === $count - 1 && ($goesOn === null || !$goesOn($at))
-                ? new self(true, $at - $start + 1, preg_replace('/\S*+\z/', '}', substr($source, 0, $end - strlen($line))) ?? $source)
-                : new self(false, $at - $start + 1, $source, failed: $state === 'fail' && $endsLine);
+            [$below, $refused] = $state === 'fail' && $endsLine ? [0, true] : $blanks($at, true);
+
+            if ($state === 'fail' && !$refused && $at + $below >= $count - 1) {
+                // djot.js closes a run that fails before the end of its container's last line as a complete one.
+                $source = preg_replace('/\S*+\z/', '}', substr($source, 0, $end - strlen($line))) ?? $source;
+
+                return new self(true, $at - $start + 1, $source, blanks: $below);
+            }
+
+            return new self(false, $at - $start + 1, $source, blanks: $below);
         }
 
-        return new self(false, $at - $start, $source);
+        return new self(false, $at - $start, $source, blanks: $blanks($at - 1, false)[0]);
     }
 
     /**

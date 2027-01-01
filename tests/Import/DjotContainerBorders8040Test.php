@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,6 +33,50 @@ final class DjotContainerBorders8040Test extends TestCase
      */
     #[DataProvider('refusedGroups')]
     public function testRefusedGroupAboveBlankLineIsText(string $input, string $expected): void
+    {
+        $result = self::import($input);
+
+        self::assertSame($expected, $result->source);
+        self::assertSame([], $result->diagnostics);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function groupsAboveIndentedBlankLines(): iterable
+    {
+        yield 'at the end of the document' => ["- {.a\n   - word\n   \n", "- %%\n"];
+        yield 'above more such lines and a text' => ["- {.a\n   - word\n     \nnext\n", "- %%\n\nnext\n"];
+        yield 'in a quote' => ["> - {.a\n>    - word\n>     \n> x\n", "> - %%\n>\n> x\n"];
+        yield 'above two such lines of a quote' => ["> {.a\n>  - word\n>    \n>    \nx\n", ">\n\nx\n"];
+        yield 'above an item' => ["- {.a\n   - word\n   \n- b\n", "- %%\n- b\n"];
+    }
+
+    /**
+     * A blank line right of the brace does not refuse the group; djot.js reads it with the group.
+     */
+    #[DataProvider('groupsAboveIndentedBlankLines')]
+    public function testFailedGroupAboveIndentedBlankLineIsReported(string $input, string $expected): void
+    {
+        $result = self::import($input);
+
+        self::assertSame($expected, $result->source);
+        $codes = array_map(static fn (Diagnostic $loss): string => $loss->code->value, $result->diagnostics);
+        self::assertSame(['import-attribute-dropped'], $codes);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function refusedGroupsAboveIndentedBlankLines(): iterable
+    {
+        yield 'in the column of the brace' => ["- {.a\n   - word\n  \n", "- \\{.a\n  \\- word\n"];
+        yield 'above another blank line' => ["- {.a\n   - word\n   \n\n- b\n", "- \\{.a\n  \\- word\n\n- b\n"];
+        yield 'an open group' => ["- {\n     \n    \n- b\n", "- {\n- b\n"];
+    }
+
+    #[DataProvider('refusedGroupsAboveIndentedBlankLines')]
+    public function testRefusedGroupAboveIndentedBlankLineIsText(string $input, string $expected): void
     {
         $result = self::import($input);
 

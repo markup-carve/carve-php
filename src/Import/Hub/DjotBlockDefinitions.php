@@ -494,22 +494,39 @@ trait DjotBlockDefinitions
             $lines,
             $start,
             fn (int $at): int => $this->textColumnOf($lines, $at),
-            fn (int $at): bool => $this->isAboveBlank($lines, $at),
+            fn (int $at, bool $failed): array => $this->groupBlanks($lines, $start, $at, $failed),
         );
     }
 
     /**
-     * Whether the source line below is blank and in the quotes of the line. The library cuts such lines off a body.
+     * The blank source lines below a line that djot.js reads with the open attribute group, and whether the last of them
+     * refuses it: one that does not go past the column of the `{`, or any line with a blank line below it once the group
+     * failed. The library cuts such lines off a body.
      *
      * @param array<string> $lines
+     * @param int $start
      * @param int $at
+     * @param bool $failed
+     *
+     * @return array{int, bool}
      */
-    private function isAboveBlank(array $lines, int $at): bool
+    private function groupBlanks(array $lines, int $start, int $at, bool $failed): array
     {
         $source = $this->sourceIndex($at);
+        if ($source < 0) {
+            return [0, false];
+        }
+        $brace = $this->textColumnOf($lines, $start);
         $quotes = substr_count(substr($this->sourceLines[$source] ?? '', 0, $this->textColumnOf($lines, $at)), '>');
+        $isBlank = '/\A[ \t]*+(?:>[ \t]*+){' . $quotes . '}\z/';
+        for ($count = 1; preg_match($isBlank, $this->sourceLines[$source + $count] ?? 'x') === 1; $count++) {
+            $isAboveBlank = trim($this->sourceLines[$source + $count + 1] ?? 'x', " \t") === '';
+            if (strlen($this->sourceLines[$source + $count]) <= $brace || ($failed && $isAboveBlank)) {
+                return [$count, true];
+            }
+        }
 
-        return preg_match('/\A[ \t]*+(?:>[ \t]*+){' . $quotes . '}\z/', $this->sourceLines[$source + 1] ?? 'x') === 1;
+        return [$count - 1, false];
     }
 
     /**
@@ -523,13 +540,12 @@ trait DjotBlockDefinitions
             return null;
         }
         $run = $this->attributeRun($lines, $start);
+        for ($blank = 0, $below = $this->sourceIndex($start) + $run->lines; $blank < $run->blanks; $blank++) {
+            // djot.js reads the line with the group, so it is no blank line of a list.
+            $this->noteBlanks[$below + $blank] = true;
+        }
         if (!$run->taken) {
             $this->refusedLines = $run->lines > 0 ? [$start, $run->lines, $run->dedented] : null;
-            $last = $start + $run->lines - 1;
-            if ($run->lines > 0 && !$run->failed && $this->isAboveBlank($lines, $last)) {
-                // djot.js ends the group with that line, so it is no blank line of a list.
-                $this->noteBlanks[$this->sourceIndex($last) + 1] = true;
-            }
 
             return null;
         }
