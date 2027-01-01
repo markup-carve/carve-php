@@ -225,6 +225,26 @@ final class DjotContainerBorders8040Test extends TestCase
         self::assertSame([], $result->diagnostics);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function openFencesInNestedItems(): iterable
+    {
+        yield 'below a heading' => ["- # h\n  - ~~~\n    a\n\n", "- = h\n\n  - ```\n    a\n\n    ```\n"];
+        yield 'behind a marker' => ["- - ~~~\n    a\n\n\n", "- - ```\n    a\n\n\n    ```\n"];
+        yield 'above an item' => ["- # h\n  - ~~~\n    a\n\n- b\n", "- = h\n\n  - ```\n    a\n\n    ```\n- b\n"];
+        yield 'in a quote' => ["> - # h\n>   - ~~~\n>     a\n>\n", "> - = h\n>\n>   - ```\n>     a\n>\n>     ```\n"];
+    }
+
+    /**
+     * An open fence keeps every blank line down to the end of its container.
+     */
+    #[DataProvider('openFencesInNestedItems')]
+    public function testOpenFenceInNestedItemKeepsBlankLines(string $input, string $expected): void
+    {
+        self::assertSame($expected, self::import($input)->source);
+    }
+
     private static function import(string $input): ImportResult
     {
         return Carve::importDocument($input, ...Opts::import(['from' => 'djot']));

@@ -265,7 +265,7 @@ final class DjotBlockParser extends BlockParser
                 $opener !== null
                 && ($consumed === 1 || !$this->fencedBlockParser->isCodeFenceCloser($lines[$last], $opener['char'], $opener['length']))
             ) {
-                $blanks->keepOwned($code, $lines, $start, $last, $this->sourceIndex(...));
+                $blanks->keepOwned($code, $lines, $start, $last, $this->sourceIndex(...), count($this->lineMaps) > 2);
             }
         }
 
