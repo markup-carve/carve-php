@@ -640,17 +640,31 @@ class AltImages
     }
 
     /**
-     * @param array<int, int> $formed The closing bracket of each image, by its `!`, in the order of the brackets.
+     * @param array<int, int> $formed
      *
      * @return list<int>
      */
     protected function outside(array $formed): array
     {
         krsort($this->kept);
+
+        return $this->outsideOf($this->kept, $formed);
+    }
+
+    /**
+     * Those of some `%%` that no image holds, in source order.
+     *
+     * @param array<int, true> $percents By offset, from the last one to the first.
+     * @param array<int, int> $formed The closing bracket of each image, by its `!`, in the order of the brackets.
+     *
+     * @return list<int>
+     */
+    protected function outsideOf(array $percents, array $formed): array
+    {
         $outside = [];
         $outermost = PHP_INT_MAX;
         $close = end($formed);
-        foreach ($this->kept as $at => $_) {
+        foreach ($percents as $at => $_) {
             for (; $close !== false && $close > $at; $close = prev($formed)) {
                 $outermost = min($outermost, (int)key($formed));
             }

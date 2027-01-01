@@ -70,6 +70,13 @@ final class NoteImages extends AltImages
     private int $partStart = 0;
 
     /**
+     * The last `%%` that was looked for: from where on, and where the first one stands.
+     */
+    private int $percentAfter = 0;
+
+    private int $percentAt = -1;
+
+    /**
      * The last `%%` that the scan met and that is not settled, or -1.
      */
     public int $met = -1;
@@ -333,14 +340,32 @@ final class NoteImages extends AltImages
     {
         $end = $this->misread($last)[0] ?? $last->end;
         $settled = count($this->comments);
-        $hidden = [];
-        for ($at = strpos($this->text, '%%', $this->partStart); $at !== false && $at < $end; $at = strpos($this->text, '%%', $at + 2)) {
-            if (isset($this->seen[$at]) && !isset($this->kept[$at]) && !isset($this->comments[$at]) && !$this->isInImage($at)) {
-                $hidden[$at] = $this->seen[$at] === $settled;
+        $unkept = [];
+        for ($at = $this->percentFrom($this->partStart); $at < $end; $at = $this->percentFrom($at + 2)) {
+            if (isset($this->seen[$at]) && !isset($this->kept[$at]) && !isset($this->comments[$at])) {
+                $unkept[$at] = true;
             }
+        }
+        $hidden = [];
+        foreach ($unkept === [] ? [] : $this->outsideOf(array_reverse($unkept, true), $this->formed) as $at) {
+            $hidden[$at] = $this->seen[$at] === $settled;
         }
 
         return $hidden;
+    }
+
+    /**
+     * The first `%%` from an offset on, or the largest number without one. The parts ask for the same one many times.
+     */
+    private function percentFrom(int $from): int
+    {
+        if ($from < $this->percentAfter || $from > $this->percentAt) {
+            $at = $from > strlen($this->text) ? false : strpos($this->text, '%%', $from);
+            $this->percentAfter = $from;
+            $this->percentAt = $at === false ? PHP_INT_MAX : $at;
+        }
+
+        return $this->percentAt;
     }
 
     /**
@@ -355,17 +380,6 @@ final class NoteImages extends AltImages
     public function isKept(int $at): bool
     {
         return isset($this->kept[$at]);
-    }
-
-    private function isInImage(int $at): bool
-    {
-        foreach ($this->formed as $start => $close) {
-            if ($start < $at && $at < $close) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
