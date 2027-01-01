@@ -106,7 +106,7 @@ final class TreeChanges
     {
         foreach (array_keys((new OptionsConverter($options))->toSelectedArray()) as $name) {
             if (!in_array($name, $allowed, true)) {
-                throw new CarveOptionError($name, 'unknown option', OptionErrorReason::UnknownOption);
+                throw new CarveOptionError($name, 'not read by this call', OptionErrorReason::UnreadOption);
             }
         }
 
