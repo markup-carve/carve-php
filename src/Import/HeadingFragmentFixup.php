@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Json\DeepJson;
@@ -81,7 +82,7 @@ final class HeadingFragmentFixup
                 }
             }
             $anchors = (new HeadingAnchors($typed, $generated))->ids();
-            $targets = new FragmentTargets($ids, $aliases, $anchors, $plainTargets === null ? $typed : null);
+            $targets = new FragmentTargets($ids, $aliases, $anchors, $plainTargets === null ? static fn (): Document => $typed : null);
             $rewrite = new HeadingFragmentRewrite($definitions, $targets, $generated);
         }
         $rewrite->walk($children, '/children', $diagnostics);

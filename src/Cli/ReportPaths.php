@@ -75,7 +75,6 @@ final class ReportPaths
      */
     public function checkIncluded(array $reports, array $included): void
     {
-        $reports = array_filter($reports, static fn (string $path): bool => $path !== '-');
         $read = [];
         foreach ($included as $path) {
             $read[] = [$this->absolute($path), $this->file($path, true)];

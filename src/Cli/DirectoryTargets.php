@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\FragmentTargets;
 use MarkupCarve\Carve\Import\HeadingAnchors;
@@ -55,6 +56,7 @@ final class DirectoryTargets
         $document = Carve::parse($source);
         [$ids, $aliases] = HeadingTargets::fromHtml(Carve::render($document, new Options(rawHtml: true)));
 
-        return new FragmentTargets($ids, $aliases, (new HeadingAnchors($document))->ids(), $document);
+        // The text and not the tree stays in memory for each file that links name.
+        return new FragmentTargets($ids, $aliases, (new HeadingAnchors($document))->ids(), static fn (): Document => Carve::parse($source));
     }
 }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\IncludeResponse;
@@ -48,10 +49,23 @@ final class IncludedFiles implements IncludeResolver
     public function resolve(IncludeRequest $request): IncludeResponse
     {
         $answer = FileResolver::forRoot((string)$this->root)->resolve($request);
-        if ($answer->text !== null && $answer->id !== null) {
-            $this->paths[] = $this->root . '/' . $answer->id;
+        // A file that is too large or no text was read as well.
+        $read = $answer->text !== null || in_array($answer->failure, [IncludeFailure::SizeExceeded, IncludeFailure::NonText], true);
+        if ($read) {
+            $this->paths[] = $answer->id !== null ? $this->root . '/' . $answer->id : $this->named($request);
         }
 
         return $answer;
+    }
+
+    private function named(IncludeRequest $request): string
+    {
+        if (str_starts_with($request->path, '/')) {
+            return $request->path;
+        }
+        $from = (string)$request->from;
+        $directory = str_starts_with($from, '/') ? dirname($from) : $this->root . '/' . dirname($from);
+
+        return $directory . '/' . $request->path;
     }
 }

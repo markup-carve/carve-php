@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Ast\Node\Document;
+use Closure;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\NodeWalker;
@@ -30,13 +30,13 @@ final class FragmentTargets
      * @param array<string, string|null> $aliases The one id by its lower case; null where several differ in case only,
      *     which stay as written (carve#3323).
      * @param array<string, string> $anchors The heading ids by GitHub anchor (carve#8811).
-     * @param \MarkupCarve\Carve\Ast\Node\Document|null $document The file, or null where it has no authored id.
+     * @param (\Closure(): \MarkupCarve\Carve\Ast\Node\Document)|null $document Gives the file, or null where it has no authored id.
      */
     public function __construct(
         private readonly array $ids,
         private readonly array $aliases,
         private readonly array $anchors,
-        private readonly ?Document $document = null,
+        private readonly ?Closure $document = null,
     ) {
     }
 
@@ -72,17 +72,18 @@ final class FragmentTargets
     private function isAuthored(string $id): bool
     {
         if ($this->authored === null) {
-            $this->authored = [];
-            foreach ($this->document === null ? [] : (new NodeWalker($this->document))->walk() as $node) {
+            $authored = [];
+            foreach ($this->document === null ? [] : (new NodeWalker(($this->document)()))->walk() as $node) {
                 $attrs = $node->attrs ?? null;
                 if ($attrs instanceof Attributes && $attrs->id !== null) {
-                    $this->authored[$attrs->id] = true;
+                    $authored[$attrs->id] = true;
                 }
                 $isRaw = ($node instanceof RawBlock || $node instanceof RawInline) && $node->format === 'html';
                 if ($isRaw && preg_match('/(?:id|name)\s*=/i', $node->value) === 1) {
-                    $this->authored += HeadingTargets::fromHtml($node->value)[0];
+                    $authored += HeadingTargets::fromHtml($node->value)[0];
                 }
             }
+            $this->authored = $authored;
         }
 
         return isset($this->authored[$id]);

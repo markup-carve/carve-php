@@ -90,6 +90,21 @@ final class ReportOverIncludeTest extends TestCase
         }
     }
 
+    /**
+     * @param string $text
+     * @param int $times
+     */
+    #[TestWith(["a\0b", 1])]
+    #[TestWith(['a', 8_388_609])]
+    public function testAFileThatIsReadAndRefusedStays(string $text, int $times): void
+    {
+        foreach (['main.crv' => 'child.crv', 'nested.crv' => 'sub/leaf.crv'] as $input => $file) {
+            file_put_contents($file, str_repeat($text, $times));
+            self::assertSame(2, $this->carve(['render', '--report-losses', $file, $input])[0]);
+            self::assertSame(strlen($text) * $times, filesize($file));
+        }
+    }
+
     public function testNeitherReportIsWritten(): void
     {
         foreach ([['--report-losses', '--report-includes'], ['--report-includes', '--report-losses']] as [$a, $b]) {

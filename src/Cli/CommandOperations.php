@@ -252,7 +252,7 @@ trait CommandOperations
         }
         // Formatting expands no includes, so it needs no include root.
         $options = $parsed['options'] + ($parsed['command'] === 'fmt' ? [] : self::includes($parsed, $file));
-        $reports = array_filter(array_intersect_key($parsed['values'], self::REPORTS), is_string(...));
+        $reports = array_diff(array_filter(array_intersect_key($parsed['values'], self::REPORTS), is_string(...)), ['-']);
         // A tree holds the text of its includes already, so reading one opens no other file.
         if ($reports !== [] && str_contains($source, '{{') && !($parsed['values']['from-ast'] ?? false)) {
             $typed = (new CliOptions(array_intersect_key($options, self::TREE_OPTIONS), CliOptions::PARSE))->options;
