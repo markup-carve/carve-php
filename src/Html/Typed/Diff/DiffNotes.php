@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed\Diff;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Html\Typed\FootnotesPlace;
 
 /**
  * The footnote sections of a diff, each at the directive that places it (C2-H-158) or behind the blocks.
@@ -35,8 +35,8 @@ final readonly class DiffNotes
         array $old,
         array $next,
     ) {
-        $this->oldPlace = $live === '' ? null : $this->place($old);
-        $this->nextPlace = $after === '' ? null : $this->place($next);
+        $this->oldPlace = $live === '' ? null : (new FootnotesPlace())->in($old);
+        $this->nextPlace = $after === '' ? null : (new FootnotesPlace())->in($next);
     }
 
     /**
@@ -77,19 +77,5 @@ final readonly class DiffNotes
     {
         return $this->markup->unannotated($this->live) === $this->markup->unannotated($this->after)
             ? $this->after : $this->markup->replaced(($this->before)(), $this->after);
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $blocks
-     */
-    private function place(array $blocks): ?Directive
-    {
-        foreach ($blocks as $block) {
-            if ($block instanceof Directive && $block->kind === DirectiveKind::Footnotes) {
-                return $block;
-            }
-        }
-
-        return null;
     }
 }

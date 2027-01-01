@@ -81,7 +81,7 @@ final class Includes
         $visit->walkReferences($tree, '', '', '', [self::scope(self::kids($tree), '')]);
         $visit->walk($tree, '');
         // C2-N-086: an entry of the expanded parse counts only inside the part of its file that was linted.
-        $visit->out = self::once([...$visit->parseFindings($parsed), ...$visit->out]);
+        $visit->out = $visit->once([...$visit->parseFindings($parsed), ...$visit->out]);
         $own = array_filter($own, $visit->references->kept(...));
         // C2-N-096: a definition one file of the expansion uses is used, and one that loses to an earlier one takes no hint.
         $kept = static function (Diagnostic $entry) use ($losing, $used): bool {
@@ -372,7 +372,7 @@ final class Includes
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function once(array $entries): array
+    private function once(array $entries): array
     {
         $seen = [];
 

@@ -239,11 +239,12 @@ trait TypedMarkdownBlocks
             return $content;
         }
 
-        return preg_replace_callback(
-            '/^( {0,2})\t/m',
-            fn (array $lead): string => str_repeat(' ', strlen($lead[1]) + 4 - ($this->column + strlen($lead[1])) % 4),
-            $content,
-        ) ?? $content;
+        for ($lead = 0; $lead <= 2; $lead++) {
+            $width = $lead + 4 - ($this->column + $lead) % 4;
+            $content = preg_replace('/^ {' . $lead . '}\t/m', str_repeat(' ', $width), $content) ?? $content;
+        }
+
+        return $content;
     }
 
     private function codeBlock(CodeBlock $node): string

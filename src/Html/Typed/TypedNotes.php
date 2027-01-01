@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -146,10 +145,9 @@ final class TypedNotes
         foreach ($doc->children as $child) {
             if ($child instanceof Footnote) {
                 $this->definitions[$child->key] ??= $child;
-            } elseif ($placed && $this->placing === null && $child instanceof Directive && $child->kind === DirectiveKind::Footnotes) {
-                $this->placing = $child;
             }
         }
+        $this->placing = $placed ? (new FootnotesPlace())->in($doc->children) : null;
         // The scan collects the marks of the body as it passes them, for keepReached().
         foreach ($doc->children as $child) {
             $this->collecting = !$child instanceof Footnote;
