@@ -98,7 +98,7 @@ final readonly class StandingBesideComments
         foreach ($this->read->childList($node) as $child) {
             if ($this->isCut($child)) {
                 $read = (new ReadbackParse())->tree('x{% ' . $this->read->string($child, 'value') . ' %}', false);
-                array_push($children, ...array_slice($this->read->childList($read->children[0] ?? $child), 1));
+                array_push($children, ...array_slice($this->read->childList($this->read->at($read, '/children/0')), 1));
             } else {
                 $children[] = $this->cut($child);
             }
@@ -109,14 +109,12 @@ final readonly class StandingBesideComments
 
     /**
      * The content of `$block` with its adjacent texts joined, as the tree of a source has them.
-     *
-     * @return array<mixed>
      */
-    private function form(Node $block): array
+    private function form(Node $block): string
     {
         $content = $this->read->withChildren(new Paragraph([]), $this->read->childList($block));
         $document = (new SplitTexts($this->read))->join(new Document([$content]));
 
-        return (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->subtree($document);
+        return serialize((new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->subtree($document));
     }
 }

@@ -56,7 +56,7 @@ final readonly class CaptionEndBreaks
                 $at === $last => min($end, $this->lastBreaks($content, $below, $known)),
                 $isBehind => 0,
                 // In a block that holds this one, the last break alone can be the lost one.
-                !$isBehind && strrpos($at, '/children/') !== strlen($path) => count($content),
+                strrpos($at, '/children/') !== strlen($path) => count($content),
                 default => $this->lastBreaks($content, $below, $known),
             };
             $isBehind = $isBehind || $at === $last;

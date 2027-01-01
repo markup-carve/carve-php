@@ -384,7 +384,8 @@ trait InlineRules9
         if ($at === false) {
             return $out;
         }
-        $cut = $type === NodeType::Symbol || Chars::isWord($this->visibleLast) ? '' : rtrim(substr($out, 1, $at - 1), Atom::NAME_TRIM . '\\ ');
+        $isText = $type === NodeType::Symbol || Chars::isWord($this->visibleLast);
+        $cut = $isText ? '' : rtrim(substr($out, 1, $at - 1), Atom::NAME_TRIM . '\\ ');
 
         return $cut === '' ? ValuePipes::Splitting->in($out) : $out[0] . $cut;
     }
