@@ -45,12 +45,12 @@ final class LossIncludeChain7871Test extends TestCase
 
         yield 'raw block' => ['raw-format-dropped', "x\n\n```=latex\nq\n```\n", 3, []];
         yield 'raw inline' => ['raw-format-dropped', "x\n\ny `q`{=latex}\n", 5, []];
-        yield 'attribute' => ['carrier-attribute-dropped', "x\n\ny {$drop}\n", 5, []];
-        yield 'attribute in a container' => ['carrier-attribute-dropped', "::: details\ny {$drop}\n:::\n", 14, $details];
+        yield 'attribute' => ['carrier-attribute-dropped', "x\n\ny {$drop}\n", 9, []];
+        yield 'attribute in a container' => ['carrier-attribute-dropped', "::: details\ny {$drop}\n:::\n", 18, $details];
         yield 'attribute of a container under a profile' => [
             'carrier-attribute-dropped',
             "x\n\n{data-carve-raw=x}\n::: details\ny\n:::\n",
-            3,
+            4,
             $details + ['profile' => 'article'],
         ];
 
