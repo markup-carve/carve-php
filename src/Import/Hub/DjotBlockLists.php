@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Djot\Node\Block\BlockQuote;
 use Djot\Node\Block\Comment;
 use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\ListBlock;
@@ -382,6 +383,9 @@ trait DjotBlockLists
                 ImportInputReason::TooDeep,
                 'The input exceeds the nesting limits of a tree (C2-A-171)',
             );
+        }
+        if ($parent instanceof BlockQuote && $lineMap !== null) {
+            $lines = $this->alignDefinitions($lines, $lineMap);
         }
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];

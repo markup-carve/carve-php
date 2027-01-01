@@ -87,6 +87,40 @@ trait DjotBlockDefinitions
     }
 
     /**
+     * djot.js compares source columns, so white space in front of a quote marker moves a `:` behind it. The library
+     * reads such a `:` without that white space as the next item, also where it is inside the one above.
+     *
+     * @param array<string> $lines The lines of a quote.
+     * @param array<int, int> $lineMap
+     *
+     * @return array<string>
+     */
+    private function alignDefinitions(array $lines, array $lineMap): array
+    {
+        $left = PHP_INT_MAX;
+        $markers = [];
+        foreach ($lines as $at => $line) {
+            $source = $this->sourceLines[$lineMap[$at] ?? -1] ?? '';
+            $column = strlen($source) - strlen($line);
+            // A lazy line has no quote marker.
+            if ($line === '' || $column < 2 || $source[$column - 2] !== '>') {
+                continue;
+            }
+            $left = min($left, $column);
+            if (preg_match('/\A[ \t]*:(?:[ \t]|\z)/', $line) === 1) {
+                $markers[$at] = $column;
+            }
+        }
+        foreach ($markers as $at => $column) {
+            if ($column > $left) {
+                $lines[$at] = str_repeat(' ', $column - $left) . $lines[$at];
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
      * @var array{\Djot\Node\Node|null, int} The container of the last definition list, and the line after the list.
      */
     private array $definitionsEnd = [null, 0];
