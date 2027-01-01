@@ -35,12 +35,12 @@ final readonly class FormRow
     }
 
     /**
-     * Whether each cell of the row is a header cell.
+     * Whether each cell of the row that is no mark of a span is a header cell.
      */
     public function isHeader(): bool
     {
         foreach ($this->row->children as $cell) {
-            if ($cell instanceof TableCell && !$cell->header) {
+            if ($cell instanceof TableCell && !$cell->header && $cell->span === null) {
                 return false;
             }
         }

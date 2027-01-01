@@ -117,14 +117,27 @@ final class TableSettledRowsTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string, string}> The HTML of a lossy row and a header row, and the source of that one.
+     */
+    public static function headers(): array
+    {
+        $nested = '<tr><td><table><tr><td></td></tr></table></td></tr>';
+
+        return [
+            'header cells' => [$nested, '<tr><th>"</th><th>~a~</th></tr>', '|= \\" |= \\~a~ |'],
+            'a column span' => [$nested, '<tr><th>"</th><th colspan="2">~a~</th></tr>', '|= \\" |= \\~a~ | < |'],
+        ];
+    }
+
+    /**
      * A header row that is written on its own opens the table, so it has other marks than behind the rows of the source.
      */
-    public function testAnOpenHeaderRowKeepsTheMarksAndTakesItsEscapes(): void
+    #[DataProvider('headers')]
+    public function testAnOpenHeaderRowKeepsTheMarksAndTakesItsEscapes(string $lossy, string $row, string $source): void
     {
-        $lossy = '<tr><td><table><tr><td></td></tr></table></td></tr>';
-        $result = Carve::importDocument('<table>' . $lossy . '<tr><th>"</th><th>~a~</th></tr></table>');
+        $result = Carve::importDocument('<table>' . $lossy . $row . '</table>');
 
-        self::assertSame("| |\n|= \\\" |= \\~a~ |\n", $result->source);
+        self::assertSame($source, explode("\n", $result->source)[1]);
         self::assertSame($result->source, Carve::format($result->source));
     }
 
