@@ -357,7 +357,10 @@ trait DjotBlockLists
         $this->spacedLines = [];
         $this->codeLines = DjotAttributeLines::tag($lines);
 
-        return str_contains($input, "\t") ? $this->spaceQuotes($this->codeLines) : $this->codeLines;
+        $spaced = str_contains($input, "\t") ? $this->spaceQuotes($this->codeLines) : $this->codeLines;
+        $this->documentMap = $this->spacedLines === [] ? null : array_keys($lines);
+
+        return $spaced;
     }
 
     /**
