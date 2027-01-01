@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -34,9 +33,8 @@ final readonly class StableEscapes
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Writer\ReadWrite $spelled
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document): \MarkupCarve\Carve\Writer\WriteResult $write
      */
-    public function in(Document $tree, ReadWrite $spelled, Closure $write): WriteResult
+    public function in(Document $tree, ReadWrite $spelled): WriteResult
     {
         $written = $spelled->result;
         $source = $written->source;
@@ -61,10 +59,12 @@ final readonly class StableEscapes
             $isOpen = isset($open[$path]) || ($block instanceof LineBlock && $this->holdsPlace($open, $path, $block));
             if ($block instanceof Node && ($isOpen || $this->isDefinition($block))) {
                 $at['/children/' . count($chosen)] = $path;
-                $chosen[] = $block;
+                [$from, $to] = $this->read->offsets($block) ?? [0, 0];
+                $chosen[] = trim(substr($source, $from, $to - $from), "\n");
             }
         }
-        $next = $write($this->read->document($chosen));
+        // A write of the tree can take more escapes than the format of its source.
+        $next = Writer::formatWithDiagnostics(implode("\n\n", $chosen) . "\n");
         if ($next->diagnostics !== []) {
             return $written;
         }
@@ -90,21 +90,24 @@ final readonly class StableEscapes
      */
     private function withoutLosses(array $places, WriteResult $written): array
     {
+        $blocks = [];
+        $exact = [];
         foreach ($written->diagnostics as $entry) {
-            $path = (string)$entry->path;
-            $steps = explode('/', $path);
+            $steps = explode('/', (string)$entry->path);
             // A loss of a block or of the document covers each line in it.
             if (count($steps) < 5) {
-                $places = array_filter(
-                    $places,
-                    static fn (string $place): bool => !str_starts_with($place . '/', $path . '/'),
-                    ARRAY_FILTER_USE_KEY,
-                );
+                $blocks[(string)$entry->path] = true;
             }
-            unset($places[implode('/', array_slice($steps, 0, 3))], $places[implode('/', array_slice($steps, 0, 5))]);
+            $exact[implode('/', array_slice($steps, 0, 3))] = true;
+            $exact[implode('/', array_slice($steps, 0, 5))] = true;
         }
 
-        return $places;
+        return isset($blocks['']) ? [] : array_filter(
+            $places,
+            static fn (string $place): bool => !isset($exact[$place])
+                && !isset($blocks[implode('/', array_slice(explode('/', $place), 0, 3))]),
+            ARRAY_FILTER_USE_KEY,
+        );
     }
 
     /**

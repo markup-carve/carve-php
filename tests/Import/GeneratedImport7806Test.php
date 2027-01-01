@@ -60,6 +60,13 @@ final class GeneratedImport7806Test extends TestCase
         yield 'empty Djot heading with a tab' => [ImportFormat::Djot, "#\t\n", "\n", ['structure-unspellable']];
         yield 'Djot heading with a tab' => [ImportFormat::Djot, "#\ta\n#\tb\n", "= a\n  b\n", []];
         yield 'Djot heading of another level behind a tab' => [ImportFormat::Djot, "# a\n##\tb\n", "= a\n\n== b\n", []];
+        yield 'text beside a code block that loses its title' => [
+            ImportFormat::Djot,
+            "::: |\n</#sec> ^2\n\n``` \"T\"\n",
+            "\\::: |\n\\</\\#sec> ^2\n\n```\n```\n",
+            ['field-unspellable'],
+        ];
+
         yield 'Djot tab behind a run in a paragraph' => [ImportFormat::Djot, "a\n#\tb\n", "a\n#\tb\n", []];
     }
 
