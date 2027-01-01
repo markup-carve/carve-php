@@ -68,10 +68,11 @@ With a change in the including document the base already marked the included par
 
 - `tests/Html/DiffIncludedBlocksTest.php`: 32 tests, 186 assertions, pass. Most cases run on the parsed tree, the decoded
   tree and with a document transform, under `full` and `article`. On the base, 20 of the first 28 failed; the other 8 guard
-  behavior that was right. The test of commit 2 was written after its fix. The old output was seen in a separate run
-  without the fix, but the test itself was not run failing. The 3 lead cases failed before their fix.
+  behavior that was right. The test of commit 2 was written after its fix; with the fix taken out again it fails. The
+  3 lead cases failed before their fix.
 - `tests/Html/DiffDefinitionsTest.php`: 1 new test, failed before its fix.
-- Whole suite on PHP 8.3.6, `ci-test-shard.php` in 12 shards: 58,134 tests, 109 failures, 1,388 skipped. All failures are in
+- Whole suite on PHP 8.3.6, `ci-test-shard.php` in 12 shards: 58,134 tests, 109 failures, 1,388 skipped, 2 warnings
+  (in a shard with import failures, not examined). All failures are in
   five import test files. Those files give the same 109 failures on the base. The likely cause is this container (libxml
   2.9.14 and the installed versions of the import libraries); that was not examined.
 - phpcs, complexity cap, internal types, API reference, type ratchet, generated tables: pass.
@@ -115,13 +116,19 @@ the base. The diff against an edited copy is also the same; it was left out for 
 | --- | --- | --- |
 | 128 KB, one edit, readonly path, best of 4 runs | 1,109 ms | 1,038 ms |
 | 128 KB, one edit, document transform, best of 4 runs | 5,420 ms | 5,519 ms |
+| Ticket example repeated to 128 KB, edit in the file, readonly | 359 ms, no mark | 2,241 ms |
+| The same with an edit in the document too | 2,194 ms | 1,708 ms |
 | 200 includes, edit above them, readonly / transform | 60 / 449 ms | 68 / 538 ms |
 | 200 includes, edit in one file, readonly / transform | 20 / 111 ms, no mark | 67 / 522 ms |
 | 50 directly nested includes, edit at the top, readonly / transform | 4.0 / 238 ms | 4.4 / 65 ms |
 | 50 includes nested in quotes, innermost edit, readonly / transform | 2 / 37 ms, no mark | 24 / 695 ms |
 
+A run that finds no change is cheap, so an edit that only the branch sees costs more than on the base. It costs what the
+base needs once the document changes too.
+
 The machine is noisy: single runs of one version differ by up to 60 %, and the base and branch times of the include rows
-come from different runs. An earlier run side by side gave 60 and 57 ms, and 449 and 472 ms, for 200 includes with the edit
+come from different runs. One sequential run had the branch 9 % (readonly) and 15 % (transform) slower at 128 KB; four
+alternating runs did not confirm that, and the instruction counts below do not either. An earlier run side by side gave 60 and 57 ms, and 449 and 472 ms, for 200 includes with the edit
 above them. Instruction counts for an 8 KB document without includes: +0.6 % (readonly), +2.4 % (transform).
 
 128 KB documents and up to 200 includes grow about linearly.
