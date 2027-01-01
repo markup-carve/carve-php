@@ -71,6 +71,18 @@ final class GeneratedImport7806Test extends TestCase
             yield 'bracket pair across marks: ' . $name => [ImportFormat::Html, $html, $source . "\n", []];
         }
 
+        foreach (
+            [
+                'closed by it' => ["- {% a\nb %}\n", "- {% a\n\nb %}\n"],
+                'behind an indented line' => ["1. {% a\n   c\nb %}\nd\n", ". \\{% a\n  c\n  b %}\n  d\n"],
+                'in a later block' => ["- x\n\n  {% a\nb\n", "- x\n\n  {% a\n\nb\n"],
+                'below a text, which is no list' => ["x\n- {% a\nb\n", "x\n- {% a\nb\n"],
+                'that is the next item' => ["- {% a\n- b %}\n", "- {% a\n- b %}\n"],
+            ] as $name => [$input, $source]
+        ) {
+            yield 'line below an open Djot comment of an item: ' . $name => [ImportFormat::Djot, $input, $source, []];
+        }
+
         yield 'empty Djot heading with a tab' => [ImportFormat::Djot, "#\t\n", "\n", ['structure-unspellable']];
         yield 'Djot heading with a tab' => [ImportFormat::Djot, "#\ta\n#\tb\n", "= a\n  b\n", []];
         yield 'Djot heading of another level behind a tab' => [ImportFormat::Djot, "# a\n##\tb\n", "= a\n\n== b\n", []];
