@@ -216,7 +216,7 @@ final class AttributeQuotes8757Test extends TestCase
         $quote = ['type' => 'smart_punctuation', 'kind' => 'left_double_quote', 'source' => '"', 'glyph' => "\u{201C}"];
         $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
 
-        self::assertSame(['/children/0/children/4/kind'], array_column($written->diagnostics, 'path'));
+        self::assertSame(['/children/0/children/4/kind', '/children/0/children/4/glyph'], array_column($written->diagnostics, 'path'));
         self::assertSame($source, $written->source);
         self::assertSame($source, Carve::format($source));
     }
@@ -280,7 +280,7 @@ final class AttributeQuotes8757Test extends TestCase
         $session = new WriteSession();
         $written = $session->writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
 
-        self::assertSame(['/children/0/children/0/kind'], array_column($written->diagnostics, 'path'));
+        self::assertSame(['/children/0/children/0/kind', '/children/0/children/0/glyph'], array_column($written->diagnostics, 'path'));
         self::assertSame(0, $session->groupPassesRun);
     }
 

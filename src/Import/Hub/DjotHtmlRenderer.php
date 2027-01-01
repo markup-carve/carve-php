@@ -43,6 +43,11 @@ use MarkupCarve\Carve\Import\Whitespace;
 final class DjotHtmlRenderer extends HtmlRenderer
 {
     /**
+     * @var list<string> The end of a span that can be math without content; the importer below decides whether it is.
+     */
+    private const MAYBE_EMPTY_MATH = ['>\(\)</span>', '>\[\]</span>'];
+
+    /**
      * HTML keeps the first spelling and value of a repeated name; classes remain additive.
      *
      * @param array<string, string> $attrs
@@ -183,14 +188,14 @@ final class DjotHtmlRenderer extends HtmlRenderer
         if (preg_match('/^<(?:p|h[1-6])(?:\s[^>]*)?>/i', $html) !== 1) {
             return false;
         }
-        $text = strip_tags(rtrim($html, "\n"));
+        $text = strip_tags(str_replace(self::MAYBE_EMPTY_MATH, '></span>', rtrim($html, "\n"), $maybeMath));
         $void = preg_match('/<(?:img|br|hr|input|svg|math)\b/i', $html) === 1;
         // Whitespace alone is checked by the importer below, unless a void element holds the block.
         if ($text !== '' && ($void || trim($text) !== '')) {
             return false;
         }
         // Attribute-free, textless HTML without a void element has no block the reader can retain.
-        if ($text === '' && !$void && !str_contains($html, '=')) {
+        if ($text === '' && $maybeMath === 0 && !$void && !str_contains($html, '=')) {
             return true;
         }
 

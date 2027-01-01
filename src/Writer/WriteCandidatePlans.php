@@ -116,8 +116,6 @@ trait WriteCandidatePlans
      *     nodes: array<int, array{string, string, int, int}>,
      *     ranges: array<string, array{int, int}>,
      *     compactNodes?: string,
-     *     paragraphStarts?: array<string, array{int, int}>,
-     *     fragments?: \MarkupCarve\Carve\Writer\CellPairFragments,
      *     nodeTypes?: list<string>
      * }
      */
@@ -140,13 +138,79 @@ trait WriteCandidatePlans
         $trace = new RepairTrace($escapes, true, $marker, false);
         $result = $this->writeInternal($tree, $layout, $options, $trace, $scope);
 
-        $candidate = RepairAlignment::onto($trace->decode($result->source), $bare);
-        $candidate['paragraphStarts'] = $trace->paragraphStarts;
-        if ($trace->fragments !== null) {
-            $candidate['fragments'] = $trace->fragments;
+        return RepairAlignment::onto($trace->decode($result->source), $bare);
+    }
+
+    /**
+     * The bare write of a group, with its ranges on request.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param array<string, array<int, true>> $escapes
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
+     */
+    public function groupCandidate(Node $tree, ?Layout $layout, array $options, array $escapes, ?ReadbackScope $scope): PendingRanges
+    {
+        [$bare, , $starts, $fragments] = $this->bareWrite($tree, $layout, $options, $escapes, $scope);
+        $text = $this->text;
+        $state = $text->writeState();
+        $write = function () use ($bare, $tree, $layout, $options, $escapes, $scope, $text, $state) {
+            // The rounds may have moved the write state on since the group was written.
+            $now = $text->writeState();
+            $outer = $text->group->suspend();
+            $text->restoreWriteState($state);
+            try {
+                return $this->rangeCandidate($tree, $layout, $options, $escapes, [$bare, $this->bareRepaired], $scope);
+            } finally {
+                $text->restoreWriteState($now);
+                $text->group->resume($outer);
+            }
+        };
+
+        return new PendingRanges($bare, $starts, $fragments, $write);
+    }
+
+    /**
+     * A bare write: its source, whether it took a branch of a group write, the paragraph starts, the cell fragments
+     * and the glued paths.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param array<string, array<int, true>> $escapes
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
+     *
+     * @return array{
+     *     string, bool, array<string, array{int, int}>, \MarkupCarve\Carve\Writer\CellPairFragments|null,
+     *     array<string, true>
+     * }
+     */
+    private function bareWrite(Node $tree, ?Layout $layout, array $options, array $escapes, ?ReadbackScope $scope): array
+    {
+        $group = $this->text->group;
+        $active = $group->active();
+        $write = function () use ($tree, $layout, $options, $escapes, $active, $scope, $group): array {
+            $trace = new RepairTrace($escapes, false);
+            $source = $this->writeInternal($tree, $layout, $options, $trace, $scope)->source;
+            $written = $active
+                ? [$source, $group->diverged(), $trace->paragraphStarts, $trace->fragments, $group->noted()] : $source;
+
+            return [$written, $trace->repaired];
+        };
+        $written = $this->remembered('bare', [$tree, $layout, $options, $escapes, $scope], $write);
+        if (!is_array($written)) {
+            return [$written, false, [], null, []];
+        }
+        // A kept group write takes its branches and notes its glue again.
+        if ($written[1]) {
+            $group->diverge();
+        }
+        foreach ($written[4] as $path => $_) {
+            $group->note($path);
         }
 
-        return $candidate;
+        return $written;
     }
 
     /**

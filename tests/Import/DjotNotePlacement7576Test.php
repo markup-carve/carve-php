@@ -23,6 +23,11 @@ final class DjotNotePlacement7576Test extends TestCase
         yield 'level-two heading' => ["##\n", ['structure-unspellable']];
         yield 'attributed heading' => ["{#x}\n#\n", ['structure-unspellable']];
         yield 'empty span paragraph' => ["[]{}\n", []];
+        yield 'empty math paragraph' => ["$``\n", []];
+        yield 'empty display math paragraph' => ["$$``\n", []];
+        yield 'empty math with an id' => ["[\\\\(\\\\)]{.math .inline #x}\n", ['import-structure-repaired']];
+        yield 'empty math in a heading' => ["# $``\n", ['import-structure-repaired']];
+        yield 'empty span before empty math' => ["[]{}$``\n", []];
         yield 'two empty blocks' => ["#\n\n[]{}\n", ['structure-unspellable']];
     }
 
@@ -45,6 +50,9 @@ final class DjotNotePlacement7576Test extends TestCase
         yield 'empty attributed span' => ['[]{#x}'];
         yield 'empty link' => ['[](u)'];
         yield 'whitespace code' => ['` `'];
+        yield 'whitespace math' => ['$` `'];
+        yield 'text in the delimiters of math' => ['\\\(\\\)'];
+        yield 'a span of these delimiters' => ['[\\\(\\\)]{}'];
     }
 
     #[DataProvider('survivingBlocks')]

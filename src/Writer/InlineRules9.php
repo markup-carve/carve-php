@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
@@ -32,6 +33,11 @@ trait InlineRules9
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const KINDS_SOFT_BREAK = [NodeType::SoftBreak];
+
+    /**
+     * @var array{\MarkupCarve\Carve\Ast\Node, string}|null The last quote written, and the kind it reads back as.
+     */
+    private ?array $lastQuote = null;
 
     /**
      * C2-I-104, C2-I-105: a straight quote takes its direction from the character before it, and a single quote before
@@ -64,15 +70,32 @@ trait InlineRules9
         $before = match ($prevType) {
             null, NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace => -1,
             NodeType::Text => $this->visibleLast,
-            NodeType::SmartPunctuation => in_array($this->read->str($prev, 'kind'), ['left_single_quote', 'left_double_quote'], true)
+            NodeType::SmartPunctuation => in_array($this->readQuote($prev), ['left_single_quote', 'left_double_quote'], true)
                 ? 0x201C : 0x110000,
             default => 0x110000,
         };
-        if ($this->quoteKind($source, $before) !== $this->read->str($node, 'kind')) {
+        $kind = $this->read->str($node, 'kind');
+        $readKind = $this->quoteKind($source, $before);
+        $this->lastQuote = [$node, $readKind];
+        if ($readKind !== $kind) {
             $this->w->lose($path, 'smart_punctuation', 'kind');
+            // C2-A-098: the kind gives the glyph, and an apostrophe has that of a right single quote.
+            if (Tables::SMART_GLYPHS[$readKind] !== (Tables::SMART_GLYPHS[$kind] ?? null)) {
+                $this->w->lose($path, 'smart_punctuation', 'glyph');
+            }
         }
 
         return $source;
+    }
+
+    /**
+     * The kind that the sign before a quote reads back as, which can differ from the supplied one.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|null $sign
+     */
+    private function readQuote(?Node $sign): string
+    {
+        return $this->lastQuote !== null && $this->lastQuote[0] === $sign ? $this->lastQuote[1] : $this->read->str($sign, 'kind');
     }
 
     /**

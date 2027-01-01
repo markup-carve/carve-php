@@ -22,6 +22,11 @@ final class CellPairFragments
         $this->points = $state->wrapPoints;
     }
 
+    public function size(): int
+    {
+        return count($this->points, COUNT_RECURSIVE);
+    }
+
     /**
      * @return array<int, bool>|null Null for an ordinary, unwrapped text.
      */

@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Writer\CellPairFragments;
 use MarkupCarve\Carve\Writer\CompareSession;
 use MarkupCarve\Carve\Writer\DivNames;
+use MarkupCarve\Carve\Writer\PendingRanges;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use WeakMap;
@@ -126,20 +127,8 @@ final class WriterState
 
     /**
      * The range trace of the candidate most recently written by `groupWriter`.
-     *
-     * @var array{
-     *     source: string,
-     *     text: array<int, int>,
-     *     paths: array<int, string>,
-     *     nodes: array<int, array{string, string, int, int}>,
-     *     ranges: array<string, array{int, int}>,
-     *     compactNodes?: string,
-     *     paragraphStarts?: array<string, array{int, int}>,
-     *     fragments?: \MarkupCarve\Carve\Writer\CellPairFragments,
-     *     nodeTypes?: list<string>
-     * }|null
      */
-    public ?array $groupCandidate = null;
+    public ?PendingRanges $groupCandidate = null;
 
     public ?CellPairFragments $groupFragments = null;
 
@@ -420,12 +409,17 @@ final class WriterState
     }
 
     /**
-     * C2-W-011, C2-W-117: records that `node`, or its field `field`, could not be written. One entry per node.
+     * C2-W-011, C2-W-117: records that `node`, or its field `field`, could not be written. One entry per node, but the
+     * glyph and the source of a sign follow its kind (C2-A-098).
      */
     public function lose(Node $node, ?string $field): void
     {
         $id = spl_object_id($node);
         if (isset($this->lost[$id])) {
+            if ($field === 'glyph' || $field === 'source') {
+                $this->lossLog[] = [$node, $field];
+            }
+
             return;
         }
         $this->lost[$id] = true;

@@ -431,7 +431,7 @@ final class EscapesBesideLosses8916Test extends TestCase
         yield 'sign with a report of its kind' => [
             [self::text('a'), $quote, self::text('a')],
             "a\"a\n",
-            ['field-unspellable /children/0/children/1/kind'],
+            ['field-unspellable /children/0/children/1/kind', 'field-unspellable /children/0/children/1/glyph'],
         ];
 
         // The first sign reads back without its attributes, and stands for no lost one.

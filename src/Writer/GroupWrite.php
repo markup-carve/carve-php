@@ -55,6 +55,37 @@ final class GroupWrite
         return $this->diverged;
     }
 
+    /**
+     * The paths noted so far.
+     *
+     * @return array<string, true>
+     */
+    public function noted(): array
+    {
+        return $this->paths ?? [];
+    }
+
+    /**
+     * Starts writing a group again, and gives what `resume()` takes to leave no trace of that write.
+     *
+     * @return array{array<string, true>|null, bool}
+     */
+    public function suspend(): array
+    {
+        $outer = [$this->paths, $this->diverged];
+        $this->start();
+
+        return $outer;
+    }
+
+    /**
+     * @param array{array<string, true>|null, bool} $outer
+     */
+    public function resume(array $outer): void
+    {
+        [$this->paths, $this->diverged] = $outer;
+    }
+
     public function note(string $path): void
     {
         if ($this->paths !== null) {

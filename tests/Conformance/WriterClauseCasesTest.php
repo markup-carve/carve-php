@@ -47,6 +47,14 @@ final class WriterClauseCasesTest extends TestCase
     ];
 
     /**
+     * Cases whose complete record gains the entry of C2-W-167, a clause that the pin does not hold yet. The pin move that
+     * brings the entry fails these cases, so empty the list with it.
+     *
+     * @var list<string>
+     */
+    private const LOST_EXTENSION_LIST = ['CC-8780', 'CC-8782'];
+
+    /**
      * @var array<string>
      */
     private const DIAGNOSTIC_FIELDS = [
@@ -76,6 +84,9 @@ final class WriterClauseCasesTest extends TestCase
     #[DataProvider('cases')]
     public function testClauseCase(array $case): void
     {
+        if (in_array($case['id'], self::LOST_EXTENSION_LIST, true)) {
+            array_unshift($case['expected']['diagnostics'], ['code' => 'field-unspellable', 'path' => '/extensions']);
+        }
         $mismatches = self::mismatches($case);
         $owner = self::KNOWN_FAIL[$case['id']] ?? null;
         if ($owner === null) {

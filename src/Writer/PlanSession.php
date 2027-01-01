@@ -46,6 +46,11 @@ final class PlanSession
     private const MAX_SOURCE = 65536;
 
     /**
+     * @var int The bytes of a path and its two offsets in the maps of a group write, about.
+     */
+    private const MAP_ENTRY = 320;
+
+    /**
      * @var array<string, int>
      */
     private const WEIGHTS = ['bare' => 1, 'marked' => 40, 'decoded' => 2, 'print' => 0, 'probe' => 64];
@@ -183,8 +188,8 @@ final class PlanSession
      */
     private function keep(string $kind, string $key, array $entry): void
     {
-        $bytes = self::entryBytes($kind, $entry);
-        $size = self::WEIGHTS[$kind] * $bytes;
+        [$bytes, $beside] = self::entryBytes($kind, $entry);
+        $size = self::WEIGHTS[$kind] * $bytes + $beside;
         if ($bytes > self::MAX_SOURCE || $size > self::BYTES[$kind] || $this->entries === null) {
             return;
         }
@@ -194,7 +199,8 @@ final class PlanSession
         $count = count($kept);
         while ($count-- > self::LIMITS[$kind] || $held > self::BYTES[$kind]) {
             $oldest = array_key_first($kept);
-            $held -= self::WEIGHTS[$kind] * self::entryBytes($kind, $kept[$oldest]);
+            [$bytes, $beside] = self::entryBytes($kind, $kept[$oldest]);
+            $held -= self::WEIGHTS[$kind] * $bytes + $beside;
             unset($kept[$oldest]);
         }
         $this->entries[$kind] = $kept;
@@ -202,27 +208,40 @@ final class PlanSession
     }
 
     /**
-     * A probe holds no source but escapes and a write state, weighed by the values they hold.
+     * The bytes of the source of an entry and of the maps a group write keeps beside it. A probe holds no source but
+     * escapes and a write state, weighed by the values they hold.
      *
      * @param string $kind
      * @param array{mixed, WriteState|null, bool} $entry
+     *
+     * @return array{int, int}
      */
-    private static function entryBytes(string $kind, array $entry): int
+    private static function entryBytes(string $kind, array $entry): array
     {
         if ($kind === 'probe') {
-            return count([$entry[0], $entry[1]], COUNT_RECURSIVE);
+            return [count([$entry[0], $entry[1]], COUNT_RECURSIVE), 0];
         }
 
         return self::sourceBytes($entry[0]);
     }
 
-    private static function sourceBytes(mixed $value): int
+    /**
+     * @return array{int, int}
+     */
+    private static function sourceBytes(mixed $value): array
     {
         if (is_string($value)) {
-            return strlen($value);
+            return [strlen($value), 0];
         }
+        $source = is_array($value) ? $value['source'] ?? $value[0] ?? null : null;
+        if (!is_array($value) || !is_string($source)) {
+            return [0, 0];
+        }
+        [$starts, $fragments, $glued] = [$value[2] ?? null, $value[3] ?? null, $value[4] ?? null];
+        $points = $fragments instanceof CellPairFragments ? $fragments->size() : 0;
+        $entries = (is_array($starts) ? count($starts) : 0) + (is_array($glued) ? count($glued) : 0) + $points;
 
-        return is_array($value) && is_string($value['source'] ?? null) ? strlen($value['source']) : 0;
+        return [strlen($source), self::MAP_ENTRY * $entries];
     }
 
     /**
