@@ -61,12 +61,12 @@ final class CopyLossOrder7855Test extends TestCase
             ],
             'comment held back in front of the host' => [
                 self::DEFINITION . "> %% c\n>\n" . '> *{{ $v }}*{data-marker=y}' . "\n",
-                ['/children/1/children/0', '/children/1/children/1/children/0', $copy],
+                ['/children/0', '/children/1/children/0', '/children/1/children/1/children/0', $copy],
                 ['profile' => 'comment'],
             ],
             'comment held back, attributes written after the content' => [
                 self::DEFINITION . "> %% c\n>\n> {data-marker=y}\n" . '> - {{ $v }}' . "\n",
-                ['/children/1/children/0', '/children/1/children/1', $copy],
+                ['/children/0', '/children/1/children/0', '/children/1/children/1', $copy],
                 ['profile' => 'comment'],
             ],
             'paragraph with a lost link in front of the use' => [
@@ -88,6 +88,7 @@ final class CopyLossOrder7855Test extends TestCase
                     '/children/1/children/0/href',
                     '/children/0/children/2/children/0/href',
                     '/children/0/children/3',
+                    '/children/1',
                 ],
                 ['profile' => 'comment'],
             ],
