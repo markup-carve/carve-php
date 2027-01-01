@@ -36,9 +36,10 @@ final class DjotTightListDiv6504Test extends TestCase
             "- ::: w\n  a\n  :::\n\n- b\n",
         ];
 
-        yield 'raw inline becomes a raw block' => [
+        // C2-M-012, C2-H-186: a raw span is inline content of a paragraph, with its format and its own text.
+        yield 'raw inline stays a raw inline' => [
             "- ::: w\n  `x`{=html}\n  :::\n",
-            "- ::: w\n  ```=html\n  <span>x</span>\n  ```\n  :::\n",
+            "- ::: w\n  `x`{=html}\n  :::\n",
         ];
 
         yield 'quoted div paragraphs also join' => [

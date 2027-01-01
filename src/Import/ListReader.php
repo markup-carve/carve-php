@@ -248,7 +248,9 @@ final class ListReader
 
         $solid = array_filter($p->children, static fn (HtmlNode $node): bool => !$node->isBlank());
 
-        return Elements::isImageRun($p->children) || ($solid !== [] && array_filter($solid, Elements::isRaw(...)) === $solid);
+        $isRaw = static fn (HtmlNode $node): bool => Elements::isRaw($node) || Elements::isRawSpan($node);
+
+        return Elements::isImageRun($p->children) || ($solid !== [] && array_filter($solid, $isRaw) === $solid);
     }
 
     /**

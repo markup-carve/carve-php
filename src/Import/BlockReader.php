@@ -303,7 +303,7 @@ final class BlockReader
 
             return [];
         }
-        if ($kind === 'raw' || Elements::isRawSpan($node)) {
+        if ($kind === 'raw') {
             $carrier = Templates::carrierOf($node);
             if ($carrier !== null && !$node->has('data-carve-frontmatter')) {
                 $this->context->ignoredCarrier($node, $carrier, 'a template is read only at the top level of the flow');

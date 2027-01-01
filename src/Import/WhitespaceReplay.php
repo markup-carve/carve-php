@@ -174,7 +174,7 @@ final class WhitespaceReplay
         if ($node->isElement('br')) {
             return [['type' => 'hard_break', Breaks::SOURCE => $node]];
         }
-        if (Elements::isRaw($node) || $node->isElement('input')) {
+        if (Elements::isRaw($node) || Elements::isRawSpan($node) || $node->isElement('input')) {
             return $this->rawHtml ? [['type' => 'opaque']] : [];
         }
         if ($node->isElement() && Elements::treatment($node) === 'drop') {
