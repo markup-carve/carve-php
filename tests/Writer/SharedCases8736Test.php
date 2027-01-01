@@ -65,6 +65,24 @@ final class SharedCases8736Test extends TestCase
     }
 
     /**
+     * C2-I-025, C2-I-047, C2-W-069: the comment ends at the first closer, and no bare mark opens in front of the blank
+     * that its source leaves behind it.
+     */
+    public function testAPairAroundACommentWithACloserTakesItsBracedForm(): void
+    {
+        foreach (['emphasis' => '/', 'strong' => '*'] as $type => $mark) {
+            $pair = self::node($type, [['type' => 'comment', 'form' => 'braced', 'value' => '%}']]);
+            $this->assertWritten(
+                [self::node('paragraph', [$pair])],
+                '{' . $mark . '{% %} %}' . $mark . "}\n",
+                ['field-unspellable /children/0/children/0/children/0/value'],
+            );
+            $plain = self::node($type, [['type' => 'comment', 'form' => 'braced', 'value' => 'c'], self::text('x')]);
+            $this->assertWritten([self::node('paragraph', [$plain])], $mark . '{% c %}x' . $mark . "\n", []);
+        }
+    }
+
+    /**
      * @param string $type
      * @param array<int, array<string, mixed>> $children
      * @param array<string, mixed> $fields
