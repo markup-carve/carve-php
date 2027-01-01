@@ -435,7 +435,7 @@ final class TypedMarkdownSnippets
     private function blockExtension(BlockExtension $node): Node&BlockContent
     {
         if ($this->strip) {
-            return $this->claimedFence($node) ?? new Div($this->blocks($node->fallback !== [] ? $node->fallback : $node->children));
+            return $this->claimedFence($node) ?? new Div($this->blocks($node->fallback));
         }
         $children = $this->blocks($node->children);
         $slots = $this->slots($node->slots);

@@ -258,8 +258,9 @@ final class TypedMarkdownSlugs
 
             return;
         }
+        // A reference resolves in the fallback, also where the export writes the children (C2-X-032).
         $written = $node->fallback !== [] ? $node->fallback : $node->children;
-        $this->headings($written, $this->exporters->has($node) ? null : $place, $resolves);
+        $this->headings($written, $this->exporters->has($node) ? null : $place, $resolves && $node->fallback !== []);
     }
 
     /**
