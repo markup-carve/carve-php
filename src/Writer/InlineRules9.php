@@ -375,6 +375,22 @@ trait InlineRules9
     }
 
     /**
+     * C2-W-117: the name `$out` in a table cell, where a pipe would split the row. The name of a tag or a mention ends
+     * in front of it; a node that reads back as text keeps it with a backslash.
+     */
+    private function inRow(NodeType $type, string $out, Context $c): string
+    {
+        $at = $c->inCell ? strpos($out, '|') : false;
+        if ($at === false) {
+            return $out;
+        }
+        $isText = $type === NodeType::Symbol || Chars::isWord($this->visibleLast);
+        $cut = $isText ? '' : rtrim(substr($out, 1, $at - 1), Atom::NAME_TRIM . '\\ ');
+
+        return $cut === '' ? ValuePipes::Splitting->in($out) : $out[0] . $cut;
+    }
+
+    /**
      * Whether no extension starts behind the character before: a letter or number (C2-I-090), or the colon that ends a
      * symbol, which takes no backslash (C2-I-129).
      */

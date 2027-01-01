@@ -289,7 +289,7 @@ final class ImportContext
     /**
      * C2-M-081: an inserted element begins at the token that caused the parser to insert it.
      */
-    public function report(HtmlNode $node, string $code, string $message): void
+    public function report(HtmlNode $node, string $code, string $message, ?HtmlNode $block = null): void
     {
         $severity = Severity::from(ImportTables::CODES[$code] ?? Severity::Warning->value);
         $range = $this->reportRanges?->reportRange($node);
@@ -306,6 +306,9 @@ final class ImportContext
                 $end = $this->impliedEnd($node, $start) ?? $end;
                 $start = $this->reportRanges?->cloneStart($node, $start) ?? $start;
             }
+        }
+        if ($start < 0 && $block !== null) {
+            [$start, $end] = [$block->sourceStart, $block->sourceEnd];
         }
         $this->diagnostics[] = new Diagnostic(
             new RecordCode(

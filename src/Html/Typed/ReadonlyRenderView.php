@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\Enum\DocumentStage;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CaptionNumber;
@@ -96,8 +97,7 @@ final class ReadonlyRenderView
             throw new CarveInputError($opts->profile, (int)Profile::maxLength($opts->profile));
         }
         if ($opts->headingIds === $origin->headingIds && $opts->symbols === [] && $origin->rendered === null && $this->takes($opts)) {
-            // A tree is resolved again: its view has the stages of the resolution alone.
-            $tree = $input->withStages(Resolver::DOCUMENT_STAGES);
+            $tree = $input->withStages($this->resolvedStages($input));
             $json = $this->json($tree, $opts, $origin->source, $origin->snippets, $origins, $carriers);
             if ($json !== null) {
                 return $json;
@@ -180,7 +180,19 @@ final class ReadonlyRenderView
             }
         }
 
-        return $resolved->withStages(Resolver::DOCUMENT_STAGES);
+        return $resolved->withStages($this->resolvedStages($doc));
+    }
+
+    /**
+     * C2-A-135: the stages of `$doc` once it is resolved again. The fields of an expanded include stay, and so does
+     * their stage (C2-N-006).
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Enum\DocumentStage>
+     */
+    private function resolvedStages(Document $doc): array
+    {
+        return in_array(DocumentStage::IncludeExpansion, $doc->stages ?? [], true)
+            ? [DocumentStage::IncludeExpansion, ...Resolver::DOCUMENT_STAGES] : Resolver::DOCUMENT_STAGES;
     }
 
     /**
