@@ -18,25 +18,10 @@ trait BlockReaderFigures
      */
     private function pre(HtmlNode $node): array
     {
-        $code = $node->firstElement('code');
-        $classes = $code?->classes() ?? [];
-        $language = null;
-        foreach ($classes as $class) {
-            if ($language === null && str_starts_with($class, 'language-')) {
-                $language = substr($class, 9);
-            }
-        }
-        $others = $code === null ? 0 : count(array_diff(array_keys($code->attrs), ['class']));
-        if ($code !== null && ($others > 0 || count($classes) > ($language === null ? 0 : 1))) {
-            $this->context->report($code, 'import-attribute-dropped', 'Code element attributes other than language dropped');
-        }
-        $value = '';
-        foreach ($node->children as $child) {
-            $text = Elements::codeValue($child, $this->context, "\n");
-            if ($code === null || $child === $code) {
-                $value .= $text;
-            }
-        }
+        $codes = array_values(array_filter($node->children, static fn (HtmlNode $n): bool => $n->isElement('code')));
+        $code = $codes[0] ?? null;
+        $language = $this->codeLanguage($codes);
+        $value = $this->codeText($node, $codes !== []);
         $out = ['type' => 'code_block', 'value' => $value !== '' && !str_ends_with($value, "\n") ? $value . "\n" : $value];
         if ($language !== null && $language !== '') {
             $out['syntax'] = $language;
@@ -51,6 +36,64 @@ trait BlockReaderFigures
         }
 
         return $out + Attrs::of($node, $this->context, $title === null ? [] : ['title']);
+    }
+
+    /**
+     * C2-M-030: the first `<code>` with a `language-` class names the language; every other attribute is reported.
+     *
+     * @param array<int, \MarkupCarve\Carve\Import\HtmlNode> $codes
+     */
+    private function codeLanguage(array $codes): ?string
+    {
+        $language = null;
+        foreach ($codes as $code) {
+            $classes = $code->classes();
+            $own = null;
+            foreach ($classes as $class) {
+                if (str_starts_with($class, 'language-')) {
+                    $own = substr($class, 9);
+
+                    break;
+                }
+            }
+            $language ??= $own;
+            $named = $own !== null && $own === $language ? 1 : 0;
+            if (count($classes) > $named || array_diff(array_keys($code->attrs), ['class']) !== []) {
+                $this->context->report($code, 'import-attribute-dropped', 'Code element attributes other than language dropped');
+            }
+        }
+
+        return $language;
+    }
+
+    /**
+     * C2-M-030: the text of the `<code>` children with the whitespace between them; other text beside them is reported.
+     */
+    private function codeText(HtmlNode $node, bool $hasCode): string
+    {
+        $value = '';
+        $between = '';
+        $seen = false;
+        $lost = false;
+        foreach ($node->children as $child) {
+            $text = Elements::codeValue($child, $this->context, "\n");
+            if (!$hasCode) {
+                $value .= $text;
+            } elseif ($child->isElement('code')) {
+                $value .= $between . $text;
+                $between = '';
+                $seen = true;
+            } else {
+                $space = (string)preg_replace('/[^ \t\n\f\r]+/', '', $text);
+                $lost = $lost || $space !== $text;
+                $between .= $seen ? $space : '';
+            }
+        }
+        if ($lost) {
+            $this->context->report($node, 'import-structure-repaired', 'Text beside the code of a pre element dropped');
+        }
+
+        return $value;
     }
 
     private function codeLabel(HtmlNode $node, ?HtmlNode $code): ?string
