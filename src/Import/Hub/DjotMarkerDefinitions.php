@@ -98,7 +98,27 @@ trait DjotMarkerDefinitions
         $lines[$at] = $line;
 
         // A group refused by a line that is not right of it is a paragraph; the library can still take it as a group.
-        return $run->taken || $run->dedented ? $at : null;
+        return $run->taken || ($run->dedented && !$this->losesLazyLine($lines, $at + $run->lines, $item)) ? $at : null;
+    }
+
+    /**
+     * Whether the paragraph goes on with a line outside the item below one that looks like a block. The library ends an
+     * item read as blocks there.
+     *
+     * @param array<string> $lines
+     * @param int $at The line that refuses the group.
+     * @param int $item The column of the item.
+     */
+    private function losesLazyLine(array $lines, int $at, int $item): bool
+    {
+        $opens = false;
+        while (isset($lines[$at]) && !IndentationHelper::isBlankLine($lines[$at]) && $this->textColumnOf($lines, $at) > $item) {
+            $opens = $this->isBlockElementStart(ltrim($lines[$at], " \t"));
+            $at++;
+        }
+        $text = ltrim($lines[$at] ?? '', " \t");
+
+        return $opens && $text !== '' && preg_match('/\A:(?:[ \t]|\z)/', $text) !== 1 && !$this->isBlockElementStart($text);
     }
 
     /**
