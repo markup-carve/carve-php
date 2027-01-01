@@ -180,7 +180,7 @@ final class WriterReadbackTest extends TestCase
             'C2-I-026 a braced comment between a letter and a quote' => [
                 $p($t('a'), $note, $quote('left'), $t('x')),
                 "a{% hi %}\"x\n",
-                ['field-unspellable /children/0/children/2/kind'],
+                ['field-unspellable /children/0/children/2/kind', 'field-unspellable /children/0/children/2/glyph'],
             ],
             'C2-I-026 a braced comment between a space and a quote' => [
                 $p($t('a '), $note, $quote('left'), $t('x')),
@@ -196,18 +196,18 @@ final class WriterReadbackTest extends TestCase
             'C2-I-104 a left quote behind a letter' => [
                 $p($t('a'), $quote('left'), $t('a')),
                 "a\"a\n",
-                ['field-unspellable /children/0/children/1/kind'],
+                ['field-unspellable /children/0/children/1/kind', 'field-unspellable /children/0/children/1/glyph'],
             ],
             'C2-I-104 a left quote behind a left quote' => [$p($quote('left'), $quote('left'), $t('a')), "\"\"a\n", []],
             'C2-I-104 a left quote behind a node' => [
                 $p(['type' => 'strong', 'children' => [$t('x')]], $quote('left'), $t('a')),
                 "*x*\"a\n",
-                ['field-unspellable /children/0/children/1/kind'],
+                ['field-unspellable /children/0/children/1/kind', 'field-unspellable /children/0/children/1/glyph'],
             ],
             'C2-I-105 a left single quote before a digit' => [
                 $p(['type' => 'smart_punctuation', 'kind' => 'left_single_quote', 'glyph' => '‘', 'source' => "'"], $t('9')),
                 "'9\n",
-                ['field-unspellable /children/0/children/0/kind'],
+                ['field-unspellable /children/0/children/0/kind', 'field-unspellable /children/0/children/0/glyph'],
             ],
             'C2-I-043 a braced opener that nothing closes' => [$p($t('a {='), $link), "a {=[b](/u)\n", []],
             'C2-I-043 a braced opener before a link' => [$p($t('a {-k '), $link), "a {-k [b](/u)\n", []],

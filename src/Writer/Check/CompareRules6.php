@@ -208,8 +208,15 @@ trait CompareRules6
     private function compareFields(Node $e, Node $a): void
     {
         $field = $this->differingField($e, $a);
-        if ($field !== null) {
-            $this->c->losses[] = [$e, $field];
+        if ($field === null) {
+            return;
+        }
+        $this->c->losses[] = [$e, $field];
+        // C2-A-098: the kind of a sign gives its glyph and its source.
+        foreach ($field === 'kind' && $e->kind === NodeType::SmartPunctuation ? ['source', 'glyph'] : [] as $other) {
+            if ($e->field($other) !== $a->field($other)) {
+                $this->c->losses[] = [$e, $other];
+            }
         }
     }
 

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
@@ -68,8 +69,14 @@ trait InlineRules9
                 ? 0x201C : 0x110000,
             default => 0x110000,
         };
-        if ($this->quoteKind($source, $before) !== $this->read->str($node, 'kind')) {
+        $kind = $this->read->str($node, 'kind');
+        $readKind = $this->quoteKind($source, $before);
+        if ($readKind !== $kind) {
             $this->w->lose($path, 'smart_punctuation', 'kind');
+            // C2-A-098: the kind gives the glyph, and an apostrophe has that of a right single quote.
+            if (Tables::SMART_GLYPHS[$readKind] !== (Tables::SMART_GLYPHS[$kind] ?? null)) {
+                $this->w->lose($path, 'smart_punctuation', 'glyph');
+            }
         }
 
         return $source;

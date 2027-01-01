@@ -290,8 +290,7 @@ final class SmartReadBack
 
             return false;
         }
-        $field = $type === NodeType::SmartPunctuation ? $this->differingField($e, $a) : null;
-        if ($field !== null) {
+        foreach ($type === NodeType::SmartPunctuation ? $this->differingFields($e, $a) : [] as $field) {
             $w->lose($at, $type->value, $field);
         }
         // The children of an inline extension come from its registry, which the read-back does not apply.
@@ -361,29 +360,30 @@ final class SmartReadBack
     }
 
     /**
-     * The first field, in the order of the node, in which the two differ. Positions are no content (C2-A-188).
+     * The fields, in the order of the node, in which the two differ. Positions are no content (C2-A-188).
      *
      * @param \MarkupCarve\Carve\Ast\Node $e
      * @param \MarkupCarve\Carve\Ast\Node $read
      *
-     * @return string|null
+     * @return list<string>
      */
-    private function differingField(AstNode $e, AstNode $read): ?string
+    private function differingFields(AstNode $e, AstNode $read): array
     {
+        $differing = [];
         $input = new ReadonlyInput(kinds: true, positions: false, nodeIds: false);
         $e = $input->fields($e);
         $a = $input->fields($read);
         foreach ($e as $name => $value) {
             if ($name !== 'type' && $name !== 'pos' && (!array_key_exists($name, $a) || $a[$name] !== $value)) {
-                return (string)$name;
+                $differing[] = (string)$name;
             }
         }
         foreach (array_keys($a) as $name) {
             if ($name !== 'pos' && !array_key_exists($name, $e)) {
-                return (string)$name;
+                $differing[] = (string)$name;
             }
         }
 
-        return null;
+        return $differing;
     }
 }
