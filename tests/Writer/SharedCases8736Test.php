@@ -87,6 +87,32 @@ final class SharedCases8736Test extends TestCase
     }
 
     /**
+     * C2-W-088: a text of blanks that starts a line counts as absent, so what stands behind it keeps its escapes.
+     */
+    public function testALostBlankAtTheStartOfALineHidesNoOtherNode(): void
+    {
+        $break = ['type' => 'soft_break'];
+        $span = self::node('span', [self::text('^{t="^["}^[a]')], ['attrs' => ['classes' => ['c']]]);
+        $form = 'x[\\^\\{t\\=\\"\\^\\[\\"\\}\\^\\[a\\]]{.c}' . "\n";
+        $description = self::node('definition_description', [self::node('paragraph', [self::text('a')])]);
+        $term = static fn (array ...$inlines): array => self::node(
+            'definition_list',
+            [self::node('definition_term', array_values($inlines)), $description],
+        );
+        $blank = self::text(' ');
+        $x = self::text('x');
+        $first = ['field-unspellable /children/0/children/0/value'];
+        $second = ['field-unspellable /children/0/children/2/value'];
+        $this->assertWritten([self::node('heading', [$blank, $x, $span], ['level' => 1])], '=  ' . $form, $first);
+        $this->assertWritten([self::node('heading', [$x, $break, $blank, $x, $span], ['level' => 1])], "= x\n   " . $form, $second);
+        $this->assertWritten([self::node('paragraph', [$x, $break, $blank, $x, $span])], "x\n " . $form, $second);
+        $this->assertWritten([$term($blank, $x, $span)], '::  ' . $form . ": a\n", [
+            'field-unspellable /children/0/children/0/children/0/value',
+        ]);
+        $this->assertWritten([self::node('heading', [$blank, $break], ['level' => 1])], "\n", ['structure-unspellable /children/0']);
+    }
+
+    /**
      * C2-W-002, C2-W-117: a break that opens a paragraph is left out, with no blank line in its place.
      */
     public function testALostBreakLeavesNoBlankLineInFrontOfAParagraph(): void

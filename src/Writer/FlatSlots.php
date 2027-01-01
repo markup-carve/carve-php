@@ -315,7 +315,9 @@ final class FlatSlots
             || ($type === NodeType::Paragraph && (new LeadBreaks($this->nodeRead))->leadsParagraph($node))
             || ($type === NodeType::DefinitionTerm && (new LeadBreaks($this->nodeRead))->leadsTerm($node));
 
-        return $type === NodeType::Paragraph ? $this->withCaption($node, $path, $this->lines->paragraph($node, $path)) : null;
+        $written = $this->lines->leaf($node, $path);
+
+        return $type === NodeType::Paragraph ? $this->withCaption($node, $path, $written) : $written;
     }
 
     private function table(Node $table, string $path): ?Node

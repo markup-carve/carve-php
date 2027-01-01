@@ -6,7 +6,11 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Citation;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\CitationLocator;
 use MarkupCarve\Carve\Layout\Layout;
@@ -36,6 +40,11 @@ final class SplitTexts
      *   text of a joined run.
      */
     private array $places = [];
+
+    /**
+     * The path of the children of the last paragraph, heading or term.
+     */
+    private string $leaf = '';
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
@@ -108,6 +117,9 @@ final class SplitTexts
             return null;
         }
         $changes = [];
+        if ($node instanceof Paragraph || $node instanceof Heading || $node instanceof DefinitionTerm) {
+            $this->leaf = $path . '/children';
+        }
         foreach ($this->read->fieldValues($node) as $field => $value) {
             $changed = $value instanceof Node
                 ? $this->node($value, $path . '/' . $field) : $this->nodes($value, $path . '/' . $field);
@@ -170,6 +182,10 @@ final class SplitTexts
      */
     private function joinRun(array &$nodes, array $run, string $path): bool
     {
+        $before = (int)array_key_first($run) - 1;
+        if ($this->leaf === $path && ($before < 0 || ($nodes[$before] ?? null) instanceof SoftBreak)) {
+            $run = $this->withoutLeadingBlanks($run);
+        }
         if (count($run) < 2) {
             return false;
         }
@@ -193,5 +209,24 @@ final class SplitTexts
         $this->joined[$at] = true;
 
         return true;
+    }
+
+    /**
+     * C2-W-088: a text of blanks that starts a line counts as absent, so it is no part of the text behind it.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\Text> $run
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Node\Text>
+     */
+    private function withoutLeadingBlanks(array $run): array
+    {
+        foreach ($run as $at => $text) {
+            if ($text->value === '' || trim($text->value, " \t") !== '') {
+                break;
+            }
+            unset($run[$at]);
+        }
+
+        return $run;
     }
 }
