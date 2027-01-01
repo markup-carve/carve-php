@@ -30,7 +30,7 @@ trait WriteCheckedGroups
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<int, GroupRange> $groups
-     * @param array{array<int, true>, array<int, true>} $risks `groupRisks()`
+     * @param array{array<int, true>, array<int, true>} $risks The first two of `groupRisks()`
      * @param string $source The bytes of the local write.
      *
      * @return array{array<int, true>, array<int, int>, array<int, array{int, int}>}|null
@@ -68,22 +68,28 @@ trait WriteCheckedGroups
     }
 
     /**
-     * The groups whose own pass can change them, and those the parse or resolve stage of another group may read.
+     * The groups whose own pass can change them, those the parse or resolve stage of another group may read, and the
+     * groups of the second kind with a backslash.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<int, GroupRange> $groups
      * @param string $source The local write.
+     * @param array<string, array<int, true>> $escapes Its escapes.
      *
-     * @return array{array<int, true>, array<int, true>}
+     * @return array{array<int, true>, array<int, true>, array<int, true>}
      */
-    private function groupRisks(Node $tree, array $groups, string $source): array
+    private function groupRisks(Node $tree, array $groups, string $source, array $escapes): array
     {
         $children = array_values($this->nodeRead->childList($tree));
+        $byBlock = $this->escapesByBlock($escapes);
         $risky = [];
         $fed = [];
+        $escaped = [];
         foreach ($groups as $g => [$first, $last, $start, $end, $undecided]) {
-            // An escape can be a local guess. Only the group's own pass can confirm it.
-            $risk = $undecided || str_contains(substr($source, $start, $end - $start), '\\');
+            // An escape can be a local guess. Only the group's own pass can confirm it, unless no pass removes it.
+            $blocks = array_slice($children, $first, $last - $first + 1, true);
+            $text = substr($source, $start, $end - $start);
+            $risk = $undecided || !$this->backslashesStand($text, $blocks, $byBlock);
             $plain = true;
             for ($i = $first; $i <= $last; $i++) {
                 $child = $children[$i];
@@ -92,9 +98,10 @@ trait WriteCheckedGroups
             }
             $risky += $risk ? [$g => true] : [];
             $fed += $plain ? [] : [$g => true];
+            $escaped += !$plain && str_contains($text, '\\') ? [$g => true] : [];
         }
 
-        return [$risky, $fed];
+        return [$risky, $fed, $escaped];
     }
 
     /**
@@ -146,7 +153,7 @@ trait WriteCheckedGroups
      * @param string $source The local write.
      * @param array<int, array{int, int, int, int, bool}> $groups Its group ranges.
      * @param string|null $parsed
-     * @param array{array<int, true>, array<int, true>} $risks `groupRisks()` of these groups.
+     * @param array{array<int, true>, array<int, true>, array<int, true>} $risks `groupRisks()` of these groups.
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult|null
      */

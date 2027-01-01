@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -17,6 +18,7 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
+use MarkupCarve\Carve\Writer\Check\TextRequests;
 
 /**
  * C2-W-088: the groups of the bare form that the Stage B passes leave as they are, so the passes skip them.
@@ -41,12 +43,9 @@ trait WriteBareSettledGroups
      */
     private function certifiedLocalGroups(AstNode $tree, string $source, array $ranges, array $escapes): ?array
     {
-        $byBlock = [];
-        foreach ($escapes as $path => $offsets) {
-            if (preg_match('~^/children/(\d+)(?:/|$)~', $path, $match) !== 1) {
-                return null;
-            }
-            $byBlock[(int)$match[1]][$path] = $offsets;
+        $byBlock = $this->escapesByBlock($escapes);
+        if ($byBlock === null) {
+            return null;
         }
         $children = $this->nodeRead->childList($tree);
         $settled = [];
@@ -76,6 +75,79 @@ trait WriteBareSettledGroups
         }
 
         return $settled === [] ? null : [$source, $ranges, $settled];
+    }
+
+    /**
+     * The escapes by the index of their top-level block; null where one stands outside the blocks.
+     *
+     * @param array<string, array<int, true>> $escapes
+     *
+     * @return array<int, array<string, array<int, true>>>|null
+     */
+    private function escapesByBlock(array $escapes): ?array
+    {
+        $byBlock = [];
+        foreach ($escapes as $path => $offsets) {
+            if (preg_match('~^/children/(\d+)(?:/|$)~', $path, $match) !== 1) {
+                return null;
+            }
+            $byBlock[(int)$match[1]][$path] = $offsets;
+        }
+
+        return $byBlock;
+    }
+
+    /**
+     * Whether each backslash of a group is the content of a code node or an escape that no pass removes. An open
+     * attribute value before a quote or a brace in a text can take another escape (C2-W-088), and a longer run of
+     * dots a shorter form, so those groups do not stand.
+     *
+     * @param string $text
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks By their index in the document.
+     * @param array<int, array<string, array<int, true>>>|null $byBlock
+     */
+    private function backslashesStand(string $text, array $blocks, ?array $byBlock): bool
+    {
+        $count = substr_count($text, Atom::ESCAPE);
+        if ($count === 0) {
+            return true;
+        }
+        if ($byBlock === null || preg_match(self::QUOTED_VALUE, $text) === 1) {
+            return false;
+        }
+        $escapes = [];
+        foreach (array_intersect_key($byBlock, $blocks) as $own) {
+            $escapes += $own;
+            $count -= array_sum(array_map(count(...), $own));
+        }
+
+        return $count === $this->codeBackslashes($blocks) && $this->localFormStands($text, $blocks, $escapes);
+    }
+
+    /**
+     * The backslashes in code, null where a text holds a brace or more than three dots in a row.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
+     */
+    private function codeBackslashes(array $blocks): ?int
+    {
+        $count = 0;
+        $pending = array_values($blocks);
+        while (($node = array_pop($pending)) !== null) {
+            if ($node instanceof ReadonlyText) {
+                if (str_contains($node->value, '{') || str_contains($node->value, '....')) {
+                    return null;
+                }
+
+                continue;
+            }
+            if ($node instanceof Code || $node instanceof CodeBlock) {
+                $count += substr_count($node->value, Atom::ESCAPE);
+            }
+            array_push($pending, ...array_values($this->nodeRead->childList($node)));
+        }
+
+        return $count;
     }
 
     /**
@@ -498,7 +570,12 @@ trait WriteBareSettledGroups
      */
     private function settlesBare(array $children, array $range, string $form, array $paired): bool
     {
-        if (str_contains($form, '^') || (new TextLintEscapes())->possible($form)) {
+        $lint = new TextLintEscapes();
+        if (str_contains($form, '^') || $lint->pairContext($form)) {
+            return false;
+        }
+        // The marks in the source can be the syntax of a node, as the braces of its attributes, which asks for nothing.
+        if ($lint->possible($form) && $this->textAsks(array_slice($children, $range[0], $range[1] - $range[0] + 1))) {
             return false;
         }
         for ($i = $range[0]; $i <= $range[1]; $i++) {
@@ -511,6 +588,16 @@ trait WriteBareSettledGroups
         }
 
         return true;
+    }
+
+    /**
+     * Whether a text of the blocks may ask for a lint escape (C2-W-146).
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
+     */
+    private function textAsks(array $blocks): bool
+    {
+        return (new TextRequests($this->nodeRead))->blocks($this->nodeRead->document($blocks), null) !== [];
     }
 
     /**
