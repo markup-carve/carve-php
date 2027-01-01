@@ -40,6 +40,11 @@ final class TypedExportLosses
     private const SLOTS = 'slots.*';
 
     /**
+     * @var string
+     */
+    private const FALLBACK = 'fallback';
+
+    /**
      * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Ast\Node|null}>
      */
     private array $losses = [];
@@ -53,7 +58,11 @@ final class TypedExportLosses
      */
     private SplObjectStorage $copies;
 
-    public function __construct()
+    /**
+     * @param bool $writesFallback Whether the export writes the fallback of an extension, not its slots: a node that both
+     *   hold is located in the one that was written (C2-H-205).
+     */
+    public function __construct(private readonly bool $writesFallback = false)
     {
         $this->copies = new SplObjectStorage();
     }
@@ -183,7 +192,12 @@ final class TypedExportLosses
         while ($stack !== []) {
             [$node, $path] = array_pop($stack);
             $paths[$node] = $path;
-            foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
+            $slots = NodeSlotOrder::BY_KIND[$node->type()->value];
+            if ($this->writesFallback && in_array(self::FALLBACK, $slots, true)) {
+                // The slot that is visited last gives the path of a shared node.
+                $slots = array_unique([self::FALLBACK, ...$slots]);
+            }
+            foreach ($slots as $slot) {
                 if ($slot === self::SLOTS && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
                     foreach ($node->slots->items ?? [] as $name => $items) {
                         foreach ($items as $at => $item) {
