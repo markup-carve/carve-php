@@ -202,6 +202,29 @@ final class DjotContainerBorders8040Test extends TestCase
         self::assertSame($expected, self::import($input)->source);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function refusedGroupsInTerms(): iterable
+    {
+        yield 'below a bare marker' => [":\n {\n }\n", ":: {\n   }\n: %%\n"];
+        yield 'with attributes' => [":\n {.a\n .b}\n", ":: {.a\n   .b}\n: %%\n"];
+        yield 'behind the marker' => [": a\n: {.a\n  }\n: c\n", ":: a\n: %%\n:: {.a\n   }\n: %%\n:: c\n: %%\n"];
+        yield 'in a quote' => ["> :\n>  {\n>  x\n", "> :: {\n>    >  x\n> : %%\n"];
+    }
+
+    /**
+     * A later line that is not right of the brace refuses the group, so both lines are text of the term.
+     */
+    #[DataProvider('refusedGroupsInTerms')]
+    public function testRefusedGroupIsTextOfTheTerm(string $input, string $expected): void
+    {
+        $result = self::import($input);
+
+        self::assertSame($expected, $result->source);
+        self::assertSame([], $result->diagnostics);
+    }
+
     private static function import(string $input): ImportResult
     {
         return Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
