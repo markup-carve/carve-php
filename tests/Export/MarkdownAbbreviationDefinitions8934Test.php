@@ -46,7 +46,23 @@ final class MarkdownAbbreviationDefinitions8934Test extends TestCase
             ],
             'CC-9613' => ["*[A]: x\n*[A]: y\n\nA\n", "<abbr title=\"x\">A</abbr>\n", [[8, 15]]],
             'CC-9614' => ["*[A]: x\n\n[B]{abbr=x}\n", "<abbr title=\"x\">B</abbr>\n", [[0, 7]]],
-            'a span of the same key and text' => ["*[A]: x\n\n[A]{abbr=x}\n", "<abbr title=\"x\">A</abbr>\n", [[0, 7]]],
+            'CC-9716: a span of the same key and text' => ["*[A]: x\n\n[A]{abbr=x}\n", "<abbr title=\"x\">A</abbr>\n", []],
+            'a span around the term in a mark' => ["[*A*]{abbr=x}\n\n*[A]: x\n", "<abbr title=\"x\">**A**</abbr>\n", []],
+            'a span around the term in a link' => ["*[A]: x\n\n[[A](/u)]{abbr=x}\n", "<abbr title=\"x\">[A](/u)</abbr>\n", []],
+            'a span around the term in an extension' => ["*[A]: x\n\n[:kbd[A]]{abbr=x}\n", "<abbr title=\"x\">A</abbr>\n", []],
+            'a span with another expansion' => ["*[A]: x\n\n[A]{abbr=y}\n", "<abbr title=\"y\">A</abbr>\n", [[0, 7]]],
+            'a span around more than the term' => ["*[A]: x\n\n[the A]{abbr=x}\n", "<abbr title=\"x\">the A</abbr>\n", [[0, 7]]],
+            'a span around the term twice' => ["*[A]: x\n\n[A A]{abbr=x}\n", "<abbr title=\"x\">A A</abbr>\n", [[0, 7]]],
+            'a span around the term with a missing reference' => [
+                "*[A]: x\n\n[[A][u]]{abbr=x}\n",
+                "<abbr title=\"x\">[A\\][u\\]</abbr>\n",
+                [[0, 7]],
+            ],
+            'CC-9717: a span around a note with the term' => [
+                "*[A]: x\n\n[*^[A]*]{abbr=x}\n",
+                "<abbr title=\"x\">**[^1]**</abbr>\n\n[^1]: A\n",
+                [[0, 7]],
+            ],
             'a repeated definition with the same text' => ["*[A]: x\n*[A]: x\n\nA\n", "<abbr title=\"x\">A</abbr>\n", []],
             'a use in a note alone' => [
                 "*[A]: x\n\nb[^n]\n\n[^n]: A\n",
@@ -88,6 +104,7 @@ final class MarkdownAbbreviationDefinitions8934Test extends TestCase
         $strict = new Options(strictLosses: true);
 
         self::assertSame("<abbr title=\"x\">A</abbr>\n", $exporter->export(Carve::parse("*[A]: x\n\nA\n"), $strict)->output);
+        self::assertSame("<abbr title=\"x\">A</abbr>\n", $exporter->export(Carve::parse("*[A]: x\n\n[A]{abbr=x}\n"), $strict)->output);
         $allowed = new Options(strictLosses: true, allowLosses: [ExportLossCode::MarkdownAbbreviationDropped]);
         self::assertSame("b\n", $exporter->export(Carve::parse("*[A]: x\n\nb\n"), $allowed)->output);
 
@@ -99,6 +116,15 @@ final class MarkdownAbbreviationDefinitions8934Test extends TestCase
     {
         $long = str_repeat('x', ExportText::DERIVED_TEXT_BYTES + 1);
         $result = (new MarkdownExporter())->export(Carve::parse("*[A]: {$long}\n\nA\n"));
+
+        self::assertSame("A\n", $result->output);
+        self::assertSame([self::CODE, 'derived-text-budget'], $result->codes());
+    }
+
+    public function testASpanPastTheBudgetUsesNoDefinition(): void
+    {
+        $long = str_repeat('x', ExportText::DERIVED_TEXT_BYTES + 1);
+        $result = (new MarkdownExporter())->export(Carve::parse("*[A]: {$long}\n\n[A]{abbr={$long}}\n"));
 
         self::assertSame("A\n", $result->output);
         self::assertSame([self::CODE, 'derived-text-budget'], $result->codes());

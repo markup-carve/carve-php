@@ -763,6 +763,10 @@ final class TypedMarkdownInlines
         if ($abbr === '' || !$this->run->derive($node, $abbr)) {
             return $inner;
         }
+        $term = $this->nodes->soleAbbreviation($node->children);
+        if ($term !== null) {
+            $this->run->expansions[$term][$abbr] = true;
+        }
 
         return '<abbr title="' . MarkdownSyntax::escapeAttribute($abbr) . '">' . $inner . '</abbr>';
     }
