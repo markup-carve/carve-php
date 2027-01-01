@@ -100,7 +100,12 @@ trait BlocksRules4
     {
         $read = $this->w->read;
         if ($node instanceof RawBlock) {
-            return Shape::RAW_FORMAT . ($read->string($node, 'format') ?? '');
+            // C2-B-116: the format name ends at the first blank.
+            if (strpbrk($node->format, " \t\r\n") !== false) {
+                $this->w->lose($path, 'raw_block', 'format');
+            }
+
+            return Shape::RAW_FORMAT . $node->format;
         }
         $syntax = $read->string($node, 'syntax') ?? '';
         // C2-B-122: the parser reads only a run of language-word characters as the syntax.
