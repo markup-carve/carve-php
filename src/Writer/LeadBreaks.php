@@ -118,6 +118,9 @@ final class LeadBreaks
         if ($type === null || !$this->nodeRead->holdsInlines($type)) {
             return $this->fields($node, $path);
         }
+        if ($type === NodeType::DefinitionTerm) {
+            return $this->leadsTerm($node) ? $this->paragraph($node, $path) : null;
+        }
         if ($type !== NodeType::Paragraph) {
             return null;
         }
@@ -144,6 +147,24 @@ final class LeadBreaks
             || ($first instanceof Text && ($first->value === '' || strspn($first->value, " \t") > 0));
 
         return !$keepsLine || BraceBlock::of($paragraph, [], $this->nodeRead) !== '';
+    }
+
+    /**
+     * Whether a soft break stands in front of the content of a term, which starts on the line of its marker. No-break
+     * spaces alone have no spelling there (C2-W-022), so they are no content. An earlier pass may have put them in a text.
+     */
+    public function leadsTerm(Node $term): bool
+    {
+        $inlines = $this->nodeRead->childList($term);
+        $breaks = $this->leading($inlines)[0];
+        foreach ($breaks === [] ? [] : $inlines as $inline) {
+            $text = $inline instanceof Text ? str_replace("\u{A0}", '', $inline->value) : null;
+            if ($text !== '' && !$this->nodeRead->isAny($inline, [NodeType::SoftBreak, NodeType::NonBreakingSpace])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -189,7 +210,7 @@ final class LeadBreaks
     }
 
     /**
-     * A paragraph without the soft breaks that lead it.
+     * A paragraph or a term without the soft breaks that lead it.
      */
     private function paragraph(Node $paragraph, string $path): Node
     {
