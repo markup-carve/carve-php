@@ -118,7 +118,17 @@ final class StandingTexts
      */
     private function withoutNamedValues(Document $tree, WriteResult $written): WriteResult
     {
-        $kept = array_values(array_filter($written->diagnostics, function (Diagnostic $entry) use ($tree): bool {
+        $above = [];
+        foreach (array_keys($this->lost) as $lost) {
+            for ($at = (string)strrchr($lost, '/'); $at !== ''; $at = (string)strrchr($lost, '/')) {
+                $lost = substr($lost, 0, -strlen($at));
+                if (isset($above[$lost])) {
+                    break;
+                }
+                $above[$lost] = true;
+            }
+        }
+        $kept = array_values(array_filter($written->diagnostics, function (Diagnostic $entry) use ($tree, $above): bool {
             $path = (string)$entry->path;
             if (!str_ends_with($path, self::VALUE)) {
                 return true;
@@ -126,12 +136,8 @@ final class StandingTexts
             $path = substr($path, 0, -strlen(self::VALUE));
             $node = $this->read->at($tree, $path);
             $isEmpty = $node instanceof Text && $node->value === '';
-            if ($node !== null && !$this->read->has($node, 'value')) {
-                foreach (array_keys($this->lost) as $lost) {
-                    if (str_starts_with($lost, $path . '/')) {
-                        return false;
-                    }
-                }
+            if ($node !== null && isset($above[$path]) && !$this->read->has($node, 'value')) {
+                return false;
             }
             if ($node instanceof Comment) {
                 // A comment that another one takes still names the value that it had.
