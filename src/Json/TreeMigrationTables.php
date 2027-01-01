@@ -17,6 +17,8 @@ use function is_string;
  *
  * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  *
+ * @phpstan-type MigratedCell array<string, mixed>
+ *
  * @internal
  */
 trait TreeMigrationTables
@@ -213,31 +215,91 @@ trait TreeMigrationTables
     }
 
     /**
-     * @param array<int, array<string, mixed>> $groups
+     * @param array<int, MigratedCell> $groups
      */
     private function normalizeSpans(array &$groups): void
     {
         foreach ($groups as $groupAt => $group) {
             $rows = $this->nodeList($group['children'] ?? null);
+            $widths = [];
             foreach ($rows as $rowAt => $row) {
                 $cells = $this->nodeList($row['children'] ?? null);
-                foreach ($cells as $columnAt => $cell) {
-                    $above = $this->nodeList($rows[$rowAt - 1]['children'] ?? null)[$columnAt] ?? null;
-                    $footRow = $rowAt === 0 && ($group['type'] ?? null) === 'table_foot';
-                    if (!$this->spanJoinsNothing($cell, $cells[$columnAt - 1] ?? null, $above, $footRow)) {
-                        continue;
-                    }
-                    $mark = $footRow && ($cell['span'] ?? null) === 'rowspan'
-                        ? [['type' => 'text', 'value' => '^']] : [];
-                    unset($cell['span']);
-                    $cell['children'] = [['type' => 'cell_paragraph', 'children' => $mark]];
-                    $cells[$columnAt] = $cell;
-                }
-                $rows[$rowAt]['children'] = $cells;
+                $widths = $this->cellWidths($cells, $widths);
+                $above = $this->nodeList($rows[$rowAt - 1]['children'] ?? null);
+                $footRow = $rowAt === 0 && ($group['type'] ?? null) === 'table_foot';
+                $rows[$rowAt]['children'] = $this->normalizeRow($cells, $above, $widths, $footRow);
             }
             $this->recountRowspans($rows);
             $groups[$groupAt]['children'] = $rows;
         }
+    }
+
+    /**
+     * @param array<int, MigratedCell> $cells
+     * @param array<int, MigratedCell> $above
+     * @param array<int, int> $widths
+     * @param bool $footRow
+     *
+     * @return array<int, MigratedCell>
+     */
+    private function normalizeRow(array $cells, array $above, array $widths, bool $footRow): array
+    {
+        $wideEnd = 0;
+        foreach ($cells as $columnAt => $cell) {
+            $span = $cell['span'] ?? null;
+            if ($span === 'rowspan' && ($widths[$columnAt] ?? 1) > 1) {
+                $wideEnd = $columnAt + $widths[$columnAt];
+            }
+            if (
+                $columnAt < $wideEnd
+                || !$this->spanJoinsNothing($cell, $cells[$columnAt - 1] ?? null, $above[$columnAt] ?? null, $footRow)
+            ) {
+                continue;
+            }
+            $mark = $footRow && $span === 'rowspan' ? [['type' => 'text', 'value' => '^']] : [];
+            unset($cell['span']);
+            $cell['children'] = [['type' => 'cell_paragraph', 'children' => $mark]];
+            $cells[$columnAt] = $cell;
+        }
+
+        return $cells;
+    }
+
+    /**
+     * The width of each cell at its column. A `^` with a run of `<` that covers the wider cell above exactly has the
+     * width of that cell (C2-B-172).
+     *
+     * @param array<int, MigratedCell> $cells
+     * @param array<int, int> $above The widths of the row above.
+     *
+     * @return array<int, int>
+     */
+    private function cellWidths(array $cells, array $above): array
+    {
+        $widths = [];
+        $start = null;
+        foreach ($cells as $at => $cell) {
+            $span = $cell['span'] ?? null;
+            if ($span === 'colspan') {
+                if ($start !== null) {
+                    $widths[$start]++;
+                }
+
+                continue;
+            }
+            $start = $at;
+            $widths[$at] = 1;
+        }
+        foreach ($cells as $at => $cell) {
+            $span = $cell['span'] ?? null;
+            if ($span === null && is_int($cell['colspan'] ?? null)) {
+                $widths[$at] = max($widths[$at], $cell['colspan']);
+            } elseif ($span === 'rowspan' && $widths[$at] !== ($above[$at] ?? 1)) {
+                $widths[$at] = 1;
+            }
+        }
+
+        return $widths;
     }
 
     /**

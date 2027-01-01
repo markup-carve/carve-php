@@ -40,7 +40,8 @@ final class TableSpanCheck
                 if (($cell->rowspan ?? 1) > count($rows) - $offset) {
                     throw new CarveTreeError($cellPath, TreeErrorReason::ReaderCheck, 'table-rowspan-group');
                 }
-                $this->spanCounts($cell, $cellPath, $this->markRun($cells, $c), $this->marksBelow($rows, $offset, $c));
+                $run = $this->markRun($cells, $c);
+                $this->spanCounts($cell, $cellPath, $run, $this->marksBelow($rows, $offset, $c, $run));
             }
         }
     }
@@ -98,16 +99,20 @@ final class TableSpanCheck
     }
 
     /**
+     * The rows below with a mark that counts. Below a cell of several columns it has the same run of marks behind it.
+     *
      * @param array<int, array{0: \stdClass, 1: int}> $rows
      * @param int $offset
      * @param int $at
+     * @param int $run
      */
-    private function marksBelow(array $rows, int $offset, int $at): int
+    private function marksBelow(array $rows, int $offset, int $at, int $run): int
     {
         $count = 0;
         $total = count($rows);
         for ($next = $offset + 1; $next < $total; $next++) {
-            if ($this->spanOf($this->children($rows[$next][0])[$at] ?? null) !== 'rowspan') {
+            $cells = $this->children($rows[$next][0]);
+            if ($this->spanOf($cells[$at] ?? null) !== 'rowspan' || ($run > 0 && $this->markRun($cells, $at) !== $run)) {
                 break;
             }
             $count++;

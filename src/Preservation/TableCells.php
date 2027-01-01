@@ -76,11 +76,19 @@ final class TableCells
         }
         $column = 0;
         $horizontalEnd = 0;
+        $isBelow = false;
         $columns = [];
         foreach ($cells as $at => $cell) {
             $column = $marked ? $column : $covered->nextFree($column);
             $columns[$at] = $column;
-            if ($cell->span === TableCellSpan::Rowspan) {
+            if ($isBelow && $cell->span === TableCellSpan::Colspan && $covered->continues($column)) {
+                // C2-B-172: the run behind a `^` holds the other columns of the cell above.
+                $covered->release($column++);
+
+                continue;
+            }
+            $isBelow = $cell->span === TableCellSpan::Rowspan;
+            if ($isBelow) {
                 if ($covered->covers($column)) {
                     $covered->release($column);
                 } else {

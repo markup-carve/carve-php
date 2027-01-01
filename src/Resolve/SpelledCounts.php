@@ -255,13 +255,19 @@ final class SpelledCounts
             $rows = array_map(array_values(...), array_values($rows));
             foreach ($rows as $r => $cells) {
                 foreach ($cells as $c => [$span, $colspan, $rowspan]) {
-                    $wide = ($cells[$c + 1][0] ?? null) === 'colspan';
+                    if (!$this->spans($colspan) && !$this->spans($rowspan)) {
+                        continue;
+                    }
+                    // The grid tells whether a mark joins a cell, which makes its own counts mean nothing.
+                    if ($span !== null) {
+                        return false;
+                    }
+                    $run = $this->runBehind($cells, $c);
                     if (
-                        // The grid tells whether a mark joins a cell, which makes its own counts mean nothing.
-                        ($span !== null && ($this->spans($colspan) || $this->spans($rowspan)))
-                        || ($this->spans($colspan) && !$wide)
-                        // C2-B-172: a `^` below a cell of several columns joins nothing.
-                        || ($this->spans($rowspan) && ($wide || ($rows[$r + 1][$c][0] ?? null) !== 'rowspan'))
+                        ($this->spans($colspan) && $run === 0)
+                        // C2-B-172: a `^` below a cell of several columns joins it with the same run behind it only.
+                        || ($this->spans($rowspan) && (($rows[$r + 1][$c][0] ?? null) !== 'rowspan'
+                            || ($run > 0 && $this->runBehind($rows[$r + 1], $c) !== $run)))
                     ) {
                         return false;
                     }
@@ -270,6 +276,22 @@ final class SpelledCounts
         }
 
         return true;
+    }
+
+    /**
+     * The number of `<` cells directly behind a cell.
+     *
+     * @param list<array{string|null, int|null, int|null}> $cells
+     * @param int $c
+     */
+    private function runBehind(array $cells, int $c): int
+    {
+        $run = 0;
+        while (($cells[$c + 1 + $run][0] ?? null) === 'colspan') {
+            $run++;
+        }
+
+        return $run;
     }
 
     private function spans(?int $count): bool

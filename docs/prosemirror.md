@@ -239,8 +239,8 @@ The way back also reads what a Tiptap setup without the kit's own content makes:
 
 - A cell's `colspan` and `rowspan` attributes are the Carve spans: the cell's counts and the `<` and `^` marks of the
   cells it covers. On load the counts go to those attributes, so the editor shows the merged cell. A row span stops
-  at the end of its table group, and a cell that spans rows and columns keeps only its columns, since a `^` below a
-  cell of more than one column joins nothing.
+  at the end of its table group. A cell that spans rows and columns has one `^` in each row below it, with one `<`
+  behind it for each other column.
 - A `colspan` above 1,000 is written as 1,000 columns: `convertWithDiagnostics()` reports `field-unspellable` at the
   `colspan` in the tree, and `convert()` throws `CarveWriteError` (C2-W-145). A cell loaded with more `<` cells keeps them
   until a cell or row is added to its table or a span is changed. With such a count, the tree of the table has counts

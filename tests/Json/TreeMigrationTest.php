@@ -239,6 +239,28 @@ final class TreeMigrationTest extends TestCase
         self::assertCount(1, $groups[3]['children']);
     }
 
+    /**
+     * C2-B-172: a `^` with its run of `<` joins the wide cell above, so both marks stay.
+     */
+    public function testMarksBelowAWideCellStay(): void
+    {
+        $base = ['type' => 'table_cell', 'header' => false];
+        $cell = static fn (string $text): array => $base + ['children' => [['type' => 'text', 'value' => $text]]];
+        $mark = static fn (string $span): array => $base + ['span' => $span, 'children' => []];
+        $row = static fn (array ...$cells): array => ['type' => 'table_row', 'children' => $cells];
+        $rows = [$row($cell('North'), $mark('colspan'), $cell('1')), $row($mark('rowspan'), $mark('colspan'), $cell('2'))];
+        $table = ['type' => 'table', 'rows' => $rows];
+        $tree = ['type' => 'document', 'astVersion' => '2.0', 'srcByteLength' => 0, 'children' => [$table]];
+        $document = MigrationArrays::of(Opts::json($tree))->document;
+        $this->assertIsArray($document);
+        $rows = $document['children'][0]['children'][0]['children'];
+        $spans = array_map(
+            static fn (array $row): array => array_map(static fn (array $cell): ?string => $cell['span'] ?? null, $row['children']),
+            $rows,
+        );
+        $this->assertSame([[null, 'colspan', null], ['rowspan', 'colspan', null]], $spans);
+    }
+
     public function testSourceLayoutDoesNotDescribeAnotherStoredTree(): void
     {
         $tree = [

@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Attrs;
 final class TableItem
 {
     /**
-     * @var array<\MarkupCarve\Carve\Block\TableCell>
+     * @var array<int, \MarkupCarve\Carve\Block\TableCell>
      */
     public array $cells = [];
 

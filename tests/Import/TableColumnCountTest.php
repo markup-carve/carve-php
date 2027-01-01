@@ -64,14 +64,12 @@ final class TableColumnCountTest extends TestCase
     /**
      * C2-W-117: a row span the writer cannot mark shortens the written rows, so `columns` is reported with it.
      */
-    public function testUnmarkedRowSpanReportsColumns(): void
+    public function testWideRowSpanKeepsColumns(): void
     {
         $result = Carve::importDocument('<table><tr><td rowspan="2" colspan="2">a</td></tr><tr><td>b</td></tr></table>');
-        $this->assertSame("| a | < |\n| b |\n", $result->source);
+        // C2-W-145: the marks of the row span put `b` in the third column, so no column is lost.
+        $this->assertSame("| a | < |\n| ^ | < | b |\n", $result->source);
         $this->assertCount(3, ImportTree::array($result)['children'][0]['columns']);
-        $this->assertSame(
-            ['/children/0/columns', '/children/0/children/0/children/0/children/0/rowspan'],
-            array_map(static fn ($d): string => $d->path, $result->diagnostics),
-        );
+        $this->assertSame([], $result->diagnostics);
     }
 }

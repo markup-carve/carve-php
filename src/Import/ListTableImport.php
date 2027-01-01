@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Writer\SpanMarks;
  * `carve.listTable` reads (C2-B-188).
  *
  * @internal
+ *
+ * @phpstan-type ListTableGroup array{type: string, rows: array<array<array<string, mixed>>>}
  */
 final class ListTableImport
 {
@@ -24,6 +26,11 @@ final class ListTableImport
      * @var array<string>
      */
     private const COUNT_KEYS = ['header-rows', 'header-cols', 'footer-rows'];
+
+    /**
+     * @var string
+     */
+    private const ROW_SPAN_DROPPED = 'A row span that no span mark of a list table can spell dropped';
 
     /**
      * C2-M-112: a table with a cell of two or more blocks, or of one block that is not a paragraph.
@@ -120,7 +127,7 @@ final class ListTableImport
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      *
-     * @return array<array{type: string, rows: array<array<array<string, mixed>>>}>
+     * @return array<ListTableGroup>
      */
     private static function grid(array $table, HtmlNode $node, ImportContext $context): array
     {
@@ -147,7 +154,7 @@ final class ListTableImport
      * The rows that give an item, in group order, each with its slots: a cell, or the cell a span mark continues
      * (C2-W-145).
      *
-     * @param array<array{type: string, rows: array<array<array<string, mixed>>>}> $grid
+     * @param array<ListTableGroup> $grid
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      *
@@ -155,9 +162,10 @@ final class ListTableImport
      */
     private static function slotRows(array $grid, HtmlNode $node, ImportContext $context): array
     {
+        $grid = self::dropWideRowSpans($grid, $node, $context);
         $marks = SpanMarks::of(new NodeRead(), (new SpanMarkTable())->table($grid), '');
         foreach ($marks->unspelled ?? [] as $ignored) {
-            $context->report($node, 'import-structure-repaired', 'A row span that no span mark of a list table can spell dropped');
+            $context->report($node, 'import-structure-repaired', self::ROW_SPAN_DROPPED);
         }
         $rows = [];
         $counts = ['table_head' => 0, 'table_foot' => 0, 'table_body' => 0];
@@ -181,10 +189,35 @@ final class ListTableImport
     }
 
     /**
+     * C2-M-112: the marks of a list table join one column each, so a wide cell keeps only its column span.
+     *
+     * @param array<ListTableGroup> $grid
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
+     *
+     * @return array<ListTableGroup>
+     */
+    private static function dropWideRowSpans(array $grid, HtmlNode $node, ImportContext $context): array
+    {
+        foreach ($grid as $g => $group) {
+            foreach ($group['rows'] as $r => $cells) {
+                foreach ($cells as $c => $cell) {
+                    if (($cell['colspan'] ?? 1) > 1 && ($cell['rowspan'] ?? 1) > 1) {
+                        unset($grid[$g]['rows'][$r][$c]['rowspan']);
+                        $context->report($node, 'import-structure-repaired', self::ROW_SPAN_DROPPED);
+                    }
+                }
+            }
+        }
+
+        return $grid;
+    }
+
+    /**
      * A slot of a row SpanMarks changed: an added mark carries the path of the cell it continues, and an import tree
      * holds no mark of its own.
      *
-     * @param array<array{type: string, rows: array<array<array<string, mixed>>>}> $grid
+     * @param array<ListTableGroup> $grid
      * @param array{0: \MarkupCarve\Carve\Ast\Node, 1: string} $entry
      *
      * @return array{0: array<string, mixed>, 1: string|null}

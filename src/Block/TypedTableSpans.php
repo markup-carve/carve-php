@@ -80,42 +80,13 @@ final class TypedTableSpans
     private function countHeaderRows(array $rows): int
     {
         $head = 0;
-        $above = [];
-        $aboveSingle = [];
+        $above = new HeadRow();
         foreach ($rows as $row) {
-            $current = [];
-            $single = [];
-            $cover = [];
-            $tall = [];
-            $hasHeader = false;
-            $hasOther = false;
-            for ($column = 0, $width = count($row->cells); $column < $width; $column++) {
-                $cell = $row->cells[$column];
-                $left = $cover[$column - 1] ?? null;
-                if ($cell->mark === '<' && $left !== null && !($tall[$left] ?? false)) {
-                    $current[$column] = $current[$left];
-                    $cover[$column] = $left;
-                    $single[$column] = false;
-                    $single[$left] = false;
-                    $hasHeader = $hasHeader || $cell->header;
-
-                    continue;
-                }
-                $aboveCell = $head > 0 && ($above[$column] ?? false) && ($aboveSingle[$column] ?? false);
-                $validUp = $cell->mark === '^' && $aboveCell;
-                $hasHeader = $hasHeader || $cell->header;
-                $hasOther = $hasOther || !$validUp && !$cell->header;
-                $current[$column] = $validUp ? $above[$column] : $cell->header;
-                $cover[$column] = $column;
-                $single[$column] = true;
-                $tall[$column] = $validUp;
-            }
-            if (!$hasHeader || $hasOther) {
+            $above = new HeadRow($row->cells, $head === 0 ? null : $above);
+            if (!$above->isHead()) {
                 break;
             }
             $head++;
-            $above = $current;
-            $aboveSingle = $single;
         }
 
         return $head;
@@ -125,6 +96,8 @@ final class TypedTableSpans
     {
         $current = [];
         $column = 0;
+        $wide = null;
+        $wideEnd = 0;
         foreach ($row->cells as $cell) {
             $cell->row = $rowIndex;
             $cell->col = $column;
@@ -135,7 +108,19 @@ final class TypedTableSpans
 
                 continue;
             }
+            if ($wide !== null && $column < $wideEnd) {
+                // C2-B-172: the run behind a `^` that extends a wider cell down covers columns that the cell has already.
+                $cell->span = 'colspan';
+                $current[$column] = $wide;
+                $column++;
+
+                continue;
+            }
             $target = $this->target($cell, $rowIndex, $column, $current);
+            if ($target === null && $cell->mark === '^') {
+                $target = $wide = $this->wideTarget($row->cells, $rowIndex, $column);
+                $wideEnd = $column + ($wide->colspan ?? 0);
+            }
             if ($target === null) {
                 $cell->mark = '';
                 $column++;
@@ -232,12 +217,37 @@ final class TypedTableSpans
             return $target !== null && $target->rowspan === 1 && $target->col + $target->colspan === $column
                 ? $target : null;
         }
+        $target = $this->above($row, $column);
+
+        return $target?->colspan === 1 ? $target : null;
+    }
+
+    /**
+     * The cell of several columns that a `^` in its first column extends down, when the run of `<` cells behind the `^`
+     * covers exactly its other columns (C2-B-172).
+     *
+     * @param array<int, \MarkupCarve\Carve\Block\TableCell> $cells
+     * @param int $row
+     * @param int $column
+     */
+    private function wideTarget(array $cells, int $row, int $column): ?TableCell
+    {
+        $target = $this->above($row, $column);
+
+        return $target !== null && $target->colspan > 1 && $target->col === $column
+            && TableCell::runBehind($cells, $column) === $target->colspan - 1 ? $target : null;
+    }
+
+    /**
+     * The cell of the same group that covers the column in the row above (C2-B-174).
+     */
+    private function above(int $row, int $column): ?TableCell
+    {
         if ($row === 0 || $row === $this->headRows || $row === $this->footStart || isset($this->bodyStarts[$row])) {
             return null;
         }
         $target = $this->previous[$column] ?? null;
 
-        return $target !== null && $target->colspan === 1 && $target->row + $target->rowspan === $row
-            ? $target : null;
+        return $target !== null && $target->row + $target->rowspan === $row ? $target : null;
     }
 }

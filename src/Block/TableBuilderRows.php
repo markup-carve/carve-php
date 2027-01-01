@@ -113,20 +113,22 @@ trait TableBuilderRows
                 $rows[] = $item;
             }
         }
-        // C2-B-186: a valid `header-rows` count sets the head whatever its cells.
         $declared = self::count($f->attrs, 'header-rows');
-        $head = $declared === null ? self::headRows($rows) : min($declared, count($rows));
         $foot = self::count($f->attrs, 'footer-rows');
-        // C2-B-187: an empty `body-rows` ends the head above a footer count not larger than the rows.
-        if (
-            $declared === null && $foot !== null && $foot > 0 && $foot <= count($rows) && $head > count($rows) - $foot
-            && self::bodyPlan($f->attrs, 0) === []
-        ) {
-            $head = count($rows) - $foot;
+        $spans = new TypedTableSpans();
+        $spans->configure($rows, $declared, $foot, self::bodyPlan($f->attrs, 0) === []);
+        $head = $spans->headRows();
+        $plan = self::bodyPlan($f->attrs, $spans->footStart() - $head);
+        $spans->prepare($rows, self::bodyStarts($plan, $head));
+        // It holds the cells of the last row, which a wide table needs the memory of.
+        unset($spans);
+        $width = 0;
+        $rowNodes = [];
+        foreach ($rows as $row) {
+            $width = max($width, count($row->cells));
+            $rowNodes[] = self::rowNode($row, $row->cells);
+            $row->cells = [];
         }
-        $footStart = $foot === null || $foot <= 0 ? count($rows) : max($head, count($rows) - $foot);
-        $plan = self::bodyPlan($f->attrs, $footStart - $head);
-        [$rowNodes, $width] = self::spans($rows, $head, $footStart, self::bodyStarts($plan, $head));
         $table = Node::span(NodeType::Table, $f->start, $f->end);
         $table->layout['sourceFormat'] = 'pipe';
         $attrs = $f->attrs;
@@ -138,217 +140,6 @@ trait TableBuilderRows
         }
 
         return $table;
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Block\TableItem> $rows
-     *
-     * @return int
-     */
-    private static function headRows(array $rows): int
-    {
-        $head = 0;
-        $above = [];
-        $aboveSingle = [];
-        foreach ($rows as $row) {
-            $current = [];
-            $single = [];
-            $cover = [];
-            $tall = [];
-            $hasHeader = false;
-            $hasOther = false;
-            foreach ($row->cells as $c => $cell) {
-                $left = $cover[$c - 1] ?? null;
-                if ($cell->mark === '<' && $left !== null && !($tall[$left] ?? false)) {
-                    $current[$c] = $current[$left];
-                    $cover[$c] = $left;
-                    $single[$c] = false;
-                    $single[$left] = false;
-                    $hasHeader = $hasHeader || $cell->header;
-
-                    continue;
-                }
-                $aboveCell = $head > 0 && ($above[$c] ?? false) && ($aboveSingle[$c] ?? false);
-                $validUp = $cell->mark === '^' && $aboveCell;
-                if ($validUp) {
-                    $hasHeader = $hasHeader || $cell->header;
-                } elseif ($cell->header) {
-                    $hasHeader = true;
-                } else {
-                    $hasOther = true;
-                }
-                $current[$c] = $validUp ? $above[$c] : $cell->header;
-                $cover[$c] = $c;
-                $single[$c] = true;
-                $tall[$c] = $validUp;
-            }
-            if (!$hasHeader || $hasOther) {
-                break;
-            }
-            $head++;
-            $above = $current;
-            $aboveSingle = $single;
-        }
-
-        return $head;
-    }
-
-    /**
-     * C2-B-172 to C2-B-174, C2-B-183, C2-B-184: resolves the span marks, then joins the fragments of
-     * continuation rows. Keeps only the preceding row's cover for vertical
-     * spans, then emits nodes after later span marks have updated their targets.
-     *
-     * @param array<\MarkupCarve\Carve\Block\TableItem> $rows
-     * @param int $head
-     * @param int $footStart
-     * @param array<int, true> $bodyStarts
-     *
-     * @return array{0: array<\MarkupCarve\Carve\Node>, 1: int}
-     */
-    private static function spans(array $rows, int $head, int $footStart, array $bodyStarts): array
-    {
-        $width = 0;
-        $previous = [];
-        foreach ($rows as $r => $row) {
-            $current = [];
-            foreach ($row->cells as $c => $cell) {
-                $cell->row = $r;
-                $cell->col = $c;
-                $cell->lines = $cell->ce > $cell->cs ? [$cell->cs, $cell->ce] : [];
-                $current[$c] = $cell;
-                if ($cell->mark === '') {
-                    continue;
-                }
-                $target = self::spanTarget($cell, [$r - 1 => $previous, $r => $current], $head, $footStart, $bodyStarts);
-                if ($target === null) {
-                    // C2-B-173: a blocked mark is ordinary cell text, with its authored prefix.
-                    $cell->mark = '';
-
-                    continue;
-                }
-                if ($cell->mark === '<') {
-                    $target->colspan++;
-                    $cell->span = 'colspan';
-                } else {
-                    $target->rowspan++;
-                    $cell->span = 'rowspan';
-                }
-                $current[$c] = $target;
-            }
-            $joins = [];
-            foreach ($row->cont as $n => $fragments) {
-                self::join($row->cells, $current, [$r, $n + 1, $row->contSlots[$n] ?? []], $fragments, $joins);
-            }
-            ksort($joins);
-            foreach ($joins as $column => $fragmentsOf) {
-                foreach ($fragmentsOf as [$target, $start, $end, $line]) {
-                    // The cell's own row starts its first fragment; wrapAt is only read for joined cells.
-                    if ($target->wrapAt === [] && $target->lines !== []) {
-                        $target->wrapAt[] = [0, 0];
-                    }
-                    $target->lines[] = $start;
-                    $target->lines[] = $end;
-                    $target->wrapAt[] = [$line, $r - $target->row, $column - $target->col];
-                }
-            }
-            $width = max($width, count($row->cells));
-            $previous = $current;
-        }
-
-        $rowNodes = [];
-        foreach ($rows as $row) {
-            $rowNodes[] = self::rowNode($row, $row->cells);
-            $row->cells = [];
-        }
-
-        return [$rowNodes, $width];
-    }
-
-    /**
-     * The cell a span mark joins (C2-B-172, C2-B-174, C2-B-183), or null when the span fails.
-     *
-     * @param \MarkupCarve\Carve\Block\TableCell $cell
-     * @param array<int, array<int, \MarkupCarve\Carve\Block\TableCell>> $cover
-     * @param int $head
-     * @param int $footStart
-     * @param array<int, true> $bodyStarts
-     *
-     * @return \MarkupCarve\Carve\Block\TableCell|null
-     */
-    private static function spanTarget(TableCell $cell, array $cover, int $head, int $footStart, array $bodyStarts): ?TableCell
-    {
-        $r = $cell->row;
-        $c = $cell->col;
-        if ($cell->mark === '<') {
-            $t = $cover[$r][$c - 1] ?? null;
-
-            return $t !== null && $t->rowspan === 1 && $t->col + $t->colspan === $c ? $t : null;
-        }
-        if ($r === 0 || $r === $head || $r === $footStart || isset($bodyStarts[$r])) {
-            return null;
-        }
-        $t = $cover[$r - 1][$c] ?? null;
-
-        return $t !== null && $t->colspan === 1 && $t->row + $t->rowspan === $r ? $t : null;
-    }
-
-    /**
-     * C2-B-176, C2-B-184: each fragment joins the cell that covers its column; one past the last column forms a new cell.
-     * The fragments are collected by column, so a cell covering several columns joins them column by column.
-     *
-     * @param array<int, \MarkupCarve\Carve\Block\TableCell> $cells
-     * @param array<int, \MarkupCarve\Carve\Block\TableCell> $cover
-     * @param array{0: int, 1: int, 2: array<int>} $at The row, the number of its continuation row and its slot starts.
-     * @param array<int> $fragments
-     * @param array<int, array<array{0: \MarkupCarve\Carve\Block\TableCell, 1: int, 2: int, 3: int}>> $joins
-     *
-     * @return void
-     */
-    private static function join(array &$cells, array &$cover, array $at, array $fragments, array &$joins): void
-    {
-        [$r, $line, $slots] = $at;
-        $header = self::continuationIsHeader($cells, $cover);
-        $n = count($fragments);
-        for ($k = 0; $k < $n; $k += 2) {
-            $c = intdiv($k, 2);
-            if (!isset($cover[$c])) {
-                // C2-L-048: a cell that starts in a continuation row ranges from its first fragment.
-                $cell = new TableCell($slots[$c] ?? $fragments[$k], -1);
-                $cell->row = $r;
-                $cell->col = $c;
-                $cell->header = $header;
-                $cells[$c] = $cell;
-                $cover[$c] = $cell;
-            }
-            if ($fragments[$k + 1] <= $fragments[$k]) {
-                continue;
-            }
-            $target = $cover[$c];
-            $target->joined = true;
-            $joins[$c][] = [$target, $fragments[$k], $fragments[$k + 1], $line];
-        }
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Block\TableCell> $cells
-     * @param array<int, \MarkupCarve\Carve\Block\TableCell> $cover
-     */
-    private static function continuationIsHeader(array $cells, array $cover): bool
-    {
-        if ($cells === []) {
-            return false;
-        }
-        foreach ($cells as $c => $cell) {
-            if ($cell->mark === '^') {
-                return false;
-            }
-            $effective = $cell->mark === '<' ? ($cover[$c] ?? $cell) : $cell;
-            if (!$effective->header) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**

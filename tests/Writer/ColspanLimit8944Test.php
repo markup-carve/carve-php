@@ -70,8 +70,8 @@ final class ColspanLimit8944Test extends TestCase
             // CC-9491
             'with a row span' => [
                 self::document(self::table(1001, [self::cell('a', self::HUGE, 2), self::cell('b')], [self::cell('c')])),
-                $wide . "| c |\n",
-                [$count, self::ROW . '/rowspan'],
+                $wide . '| ^ |' . str_repeat(' < |', 999) . " c |\n",
+                [$count],
             ],
             'in a quote' => [
                 self::document(new BlockQuote([self::pair(self::HUGE, 1001)])), '> ' . $wide, ['/children/0' . $count],
