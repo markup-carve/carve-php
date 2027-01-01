@@ -23,6 +23,13 @@ final class GfmTableNoteLabels
     ];
 
     /**
+     * The marker of a list item that a table row can stand behind.
+     *
+     * @var string
+     */
+    private const ITEM = '/^ {0,3}(?:[-+*]|[0-9]+[.)])[ \t]/';
+
+    /**
      * @return array<string, string> First authored label by folded label.
      */
     public static function of(string $input): array
@@ -240,7 +247,7 @@ final class GfmTableNoteLabels
         if (self::quoteDepth($header) !== self::quoteDepth($delimiterLine)) {
             return false;
         }
-        if (!preg_match('/^ {0,3}(?:[-+*]|[0-9]+[.)])[ \t]/', self::quoteContent($header), $item)) {
+        if (!preg_match(self::ITEM, self::quoteContent($header), $item)) {
             return true;
         }
         $indent = strspn(self::quoteContent($delimiterLine), ' ');
@@ -313,6 +320,10 @@ final class GfmTableNoteLabels
             array_push($rows, $header, $lines[$at]);
             for ($next = $at + 1; $next < $count && self::tableContinues($header, $lines[$next]); $next++) {
                 $rows[] = $lines[$next];
+            }
+            // A table opened inside this one ends with it, unless this one stands in a list item and is indented.
+            if (preg_match(self::ITEM, self::quoteContent($header['text'])) !== 1) {
+                $at = $next - 1;
             }
         }
 
