@@ -339,9 +339,9 @@ final class Includes
         }
         $part = $this->part($node, $options, $text);
         $this->parts[] = [$path . '/children/', $text, $part];
-        $entries = Linter::lintSource($part[0], $this->options);
+        $entries = Linter::lintSource($part[0], $this->options, $parse);
         if (isset($node['section'])) {
-            array_push($entries, ...$this->duplicates($text));
+            array_push($entries, ...$this->duplicates($parse->diagnostics ?? []));
         }
         foreach ($entries as $entry) {
             $this->keep($node, $text, $part, $entry, $path, $chain);
@@ -352,15 +352,14 @@ final class Includes
      * C2-N-086: a section is linted in its whole file, where a definition or an id in it may repeat one outside it. The
      * expanded tree does not hold that first one.
      *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parsed The findings in the parse of the file.
+     *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function duplicates(string $text): array
+    private function duplicates(array $parsed): array
     {
-        $options = array_intersect_key($this->options, ['extensions' => true, 'headingIds' => true]);
-        $parsed = (new TypedParse(Options::from($options, ['parse', 'resolve'])))->parse($text, true);
-
         return array_values(array_filter(
-            $parsed->diagnostics,
+            $parsed,
             static fn (Diagnostic $entry): bool => str_starts_with($entry->code->value, 'duplicate-'),
         ));
     }

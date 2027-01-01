@@ -273,4 +273,24 @@ final class LossIncludeChain7871Test extends TestCase
             array_values($entry->includedBy ?? []),
         );
     }
+
+    public function testAnAttributeOfADefinitionInAnotherFileIsLocatedAtTheReference(): void
+    {
+        $file = "p [data-carve-raw][k]\n";
+        [$given, $host] = Opts::render(['includes' => ['resolver' => static fn (): array => ['text' => $file, 'id' => 'f.crv']]]);
+        $source = "{data-carve-raw=longvalue}\n[k]: /u\n\n{{ f.crv }}\n";
+        $results = [
+            'readonly' => Carve::renderWithDiagnostics($source, $given, $host),
+            'engine' => Engine::renderWithDiagnostics($source, $given ?? [], $host),
+        ];
+        foreach ($results as $way => $result) {
+            $found = [];
+            foreach ($result->diagnostics as $loss) {
+                if ($loss->code->value === 'carrier-attribute-dropped' && $loss->file === 'f.crv') {
+                    $found[] = [$loss->range?->startOffset, $loss->range?->endOffset];
+                }
+            }
+            self::assertSame([[2, 21]], $found, $way);
+        }
+    }
 }

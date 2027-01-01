@@ -75,7 +75,9 @@ final class RenderLossRange
             return $this->in($node->file)->denied($text, $entry['slots'], $node, $ranges);
         }
         if ($text !== null && $node->start >= 0 && $entry['code'] === 'carrier-attribute-dropped') {
-            return $this->ownAttribute($text, $entry['slots'], $node);
+            // The definition may stand in another file, so the reference is the place.
+            return $this->inherits($node, (string)($entry['slots']['key'] ?? ''))
+                ? [$node->start, $node->end] : $this->ownAttribute($text, $entry['slots'], $node);
         }
         // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
         if ($source === null || $node === null || $node->start < 0 || $node->file !== null) {
@@ -144,16 +146,22 @@ final class RenderLossRange
     private function attributeDefinition(Node $node, string $name, DeniedRanges $ranges): ?ByteRange
     {
         $key = $node->f['key'] ?? null;
-        if (!is_string($key) || !in_array($node->kind, [NodeType::Link, NodeType::Image], true)) {
-            return null;
+
+        return is_string($key) && $this->inherits($node, $name) ? $ranges->definition($key) : null;
+    }
+
+    private function inherits(Node $node, string $name): bool
+    {
+        if (!is_string($node->f['key'] ?? null) || !in_array($node->kind, [NodeType::Link, NodeType::Image], true)) {
+            return false;
         }
         foreach ($node->attrs()->pairs ?? [] as [$own]) {
             if (strcasecmp($own, $name) === 0) {
-                return null;
+                return false;
             }
         }
 
-        return $ranges->definition($key);
+        return true;
     }
 
     /**
