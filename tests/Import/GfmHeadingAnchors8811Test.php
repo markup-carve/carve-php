@@ -39,7 +39,7 @@ final class GfmHeadingAnchors8811Test extends TestCase
             'three equal headings' => ["# X\n\n# X\n\n# X\n\n[a](#x) [b](#x-1) [c](#x-2)\n", '[a](#X) [b](#X-2) [c](#X-3)'],
             'a heading `X-1` behind two headings `X`' => ["# X\n\n# X\n\n# X-1\n\n[a](#x-1) [b](#x-1-1)\n", '[a](#X-2) [b](#X-1)'],
             'a heading `X-1` between two headings `X`' => ["# X\n\n# X-1\n\n# X\n\n[a](#x-1) [b](#x-2)\n", '[a](#X-1) [b](#X-2)'],
-            'an id of the document' => ["# x\n\n# x\n\n# x-1\n\n[a](#x-1) [b](#x-1-1)\n", '[a](#x-1) [b](#x-1)'],
+            'an equal id of another heading (carve#8832)' => ["# x\n\n# x\n\n# x-1\n\n[a](#x-1) [b](#x-1-1)\n", '[a](#x-2) [b](#x-1)'],
             'a raw HTML id' => ["# X\n\n# X\n\n<a id=\"x-1\"></a>\n\n[b](#x-1)\n", '[b](#x-1)'],
             'dots, code and a link' => ["# v1.2 `a.b` [Li.nk](u)\n\n[x](#v12-ab-link)\n", '[x](#v1-2-a-b-Li-nk)'],
             'an emoji and umlauts' => [
@@ -65,7 +65,20 @@ final class GfmHeadingAnchors8811Test extends TestCase
             'a raw HTML heading that holds a block' => ["<h1><p>X</p></h1>\n\n# X\n\n# X\n\n[b](#x-1)\n", '[b](#X)'],
             'a text that composes only in lower case' => ["# J\u{30C}\n\n# J\u{30C}\n\n[b](#\u{1F0}-1)\n", "[b](#J\u{30C}-2)"],
             'a reference definition' => ["# X\n\n# X\n\n[a][r]\n\n[r]: #x-1\n", '[r]: #X-2'],
-            'ids that differ in case only' => ["# Foo\n\n# FOO\n\n[a](#foo) [b](#foo-1)\n", '[a](#foo) [b](#FOO)'],
+            'ids that differ in case only' => ["# Foo\n\n# FOO\n\n[a](#foo) [b](#foo-1)\n", '[a](#Foo) [b](#FOO)'],
+            'a case that is no anchor of two ids' => ["# Foo\n\n# FOO\n\n[a](#fOO)\n", '[a](#fOO)'],
+            'an id that is no anchor' => ["# X\n\n# X\n\n[a](#X-2)\n", '[a](#X-2)'],
+            'a numbered id in another case' => ["# Xy\n\n# Xy\n\n[a](#XY) [b](#xY-2)\n", '[a](#Xy) [b](#xY-2)'],
+            'an authored id of a raw HTML heading' => [
+                "# x\n\n# x\n\n# x\n\n<h2 id=\"x-1\">r</h2>\n\n[a](#x-1) [b](#x-2)\n",
+                '[a](#x-1) [b](#x-3)',
+            ],
+            'a name in raw HTML' => ["# x\n\n# x\n\n# x\n\n<a name='x-1'></a>\n\n[a](#x-1)\n", '[a](#x-1)'],
+            'a commented id' => ["# x\n\n# x\n\n<!-- <a id=\"x-1\"></a> -->\n\n[a](#x-1)\n", '[a](#x-2)'],
+            'two anchors that compose to one' => [
+                "# \u{c9}\n\n# e!\u{301}\n\n[a](#\u{e9}) [b](#e\u{301})\n",
+                "[a](#\u{c9}) [b](#e-\u{301})",
+            ],
         ];
     }
 

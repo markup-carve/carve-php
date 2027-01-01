@@ -46,9 +46,15 @@ final class ReferenceFragmentsTest extends TestCase
                 ['/children/1/children/2'],
             ],
             'two headings that differ in case only' => [
-                "# Foo\n\n# FOO\n\n[a][r]\n\n[r]: #foo\n",
-                "= Foo\n\n= FOO\n\n[a][r]\n\n[r]: #foo\n",
+                "# Foo\n\n# FOO\n\n[a][r]\n\n[r]: #fOO\n",
+                "= Foo\n\n= FOO\n\n[a][r]\n\n[r]: #fOO\n",
                 [],
+            ],
+            // carve#8832: the GitHub anchor of a heading comes before its id in another case.
+            'the anchor of one of two headings that differ in case only' => [
+                "# Foo\n\n# FOO\n\n[a][r]\n\n[r]: #foo\n",
+                "= Foo\n\n= FOO\n\n[a][r]\n\n[r]: #Foo\n",
+                ['/children/3'],
             ],
         ];
     }
@@ -84,11 +90,12 @@ final class ReferenceFragmentsTest extends TestCase
         $this->assertSame("{#hello}\n= Hello\n\n[go][r] [in](#hello)\n\n[r]: #hello\n", $result->source);
     }
 
-    public function testInlineNotesKeepTheirIds(): void
+    public function testAHeadingAnchorWinsOverTheIdOfAnInlineNote(): void
     {
+        // carve#8832: no author wrote the id of the note.
         $source = "# Fn1\n\ntext^[note] [go][r] [in](#fn1)\n\n[r]: #fn1\n";
         $result = Carve::importDocument($source, ...Opts::import(['from' => 'gfm', 'inlineFootnotes' => true]));
 
-        $this->assertSame('= ' . substr($source, 2), $result->source);
+        $this->assertSame("= Fn1\n\ntext^[note] [go][r] [in](#Fn1)\n\n[r]: #Fn1\n", $result->source);
     }
 }
