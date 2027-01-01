@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Node;
 
 /**
  * Block layout and structure steps of the array-backed render diff.
@@ -242,8 +243,8 @@ trait DiffRendererBlocks
 
             return (new DiffWholeItem($this->markup))->mark(
                 $kind,
-                $kind === 'old' ? $this->blocksOf($step['old'] ?? null, $this->oldDefinitions)
-                    : $this->blocksOf($step['next'] ?? null, $this->nextDefinitions),
+                $kind === 'old' ? $this->blocksOf($step['old'], $this->oldDefinitions)
+                    : $this->blocksOf($step['next'], $this->nextDefinitions),
                 $target,
                 $this->fragment(...),
             );
@@ -261,7 +262,7 @@ trait DiffRendererBlocks
      *
      * @phpstan-param DiffNode|null $node
      *
-     * @param array<mixed>|null $node
+     * @param array<string, Json>|null $node
      * @param \MarkupCarve\Carve\Html\DiffDefinitions $file The definitions of the file it stands in.
      *
      * @return list<DiffNode>
@@ -269,11 +270,26 @@ trait DiffRendererBlocks
     private function blocksOf(?array $node, DiffDefinitions $file): array
     {
         $blocks = $file->inPlace($node['children'] ?? []);
-        while (isset($blocks[0][DiffDefinitions::FIELD]) && !DiffDefinitions::writes($blocks[0])) {
+        while (isset($blocks[0][DiffDefinitions::FIELD]) && !$this->writes($blocks[0])) {
             array_shift($blocks);
         }
 
         return $blocks;
+    }
+
+    /**
+     * Whether the render writes something at the place of a block.
+     *
+     * @phpstan-param DiffNode $block
+     *
+     * @param array<string, Json> $block
+     */
+    private function writes(array $block): bool
+    {
+        $types = array_column($block['children'] ?? [], 'type');
+        $children = array_map(static fn (string $type): Node => new Node($type), $types);
+
+        return HtmlRenderer::visible(new Node($block['type'], $children));
     }
 
     /**
@@ -310,7 +326,7 @@ trait DiffRendererBlocks
         $control = $task && preg_match('/^<input\b[^>]*>/', $lead, $input) ? $input[0] : '';
         $lead = ltrim(substr($lead, strlen($control)), ' ');
         $steps = self::align($a, $b);
-        $onLine = DiffWholeItem::leads($b[0] ?? null) && $lead !== '' && !str_starts_with($lead, "\n");
+        $onLine = (new DiffWholeItem($this->markup))->leads($b[0] ?? null) && $lead !== '' && !str_starts_with($lead, "\n");
         [$first, $rest] = $onLine ? $this->liftedLead($steps, $b[0], preg_match('/^<p[\s>]/', $lead) === 1)
             : ['', $this->itemBlocks($steps)];
         if ($control !== '') {
@@ -341,7 +357,7 @@ trait DiffRendererBlocks
             if (($step['next'] ?? null) !== $head) {
                 continue;
             }
-            if (DiffWholeItem::leads($step['old'] ?? null)) {
+            if ((new DiffWholeItem($this->markup))->leads($step['old'] ?? null)) {
                 $html = $this->blockStep($step, true);
                 if (preg_match('~^(<p\b[^>]*>)(.*?)</p>~s', $html, $parts)) {
                     return [$element ? $parts[1] . $parts[2] . '</p>' : $parts[2], $this->itemBlocks($steps, $index)];

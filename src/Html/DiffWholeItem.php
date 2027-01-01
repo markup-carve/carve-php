@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\NodeType;
  * Mark a whole item or description in the layout its renderer writes.
  *
  * @phpstan-import-type DiffNode from \MarkupCarve\Carve\Html\DiffRenderer
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  *
  * @internal
  */
@@ -25,9 +26,9 @@ final readonly class DiffWholeItem
      *
      * @phpstan-param DiffNode|null $node
      *
-     * @param array<mixed>|null $node
+     * @param array<string, Json>|null $node
      */
-    public static function leads(?array $node): bool
+    public function leads(?array $node): bool
     {
         $type = $node['type'] ?? null;
 
@@ -52,7 +53,7 @@ final readonly class DiffWholeItem
         $lead = ltrim(substr($lead, strlen($control)), ' ');
         $first = $control === '' ? '' : $this->markup->mark($kind, $control . ' ');
         $head = $children[0] ?? null;
-        $onLine = self::leads($head) && $lead !== '' && !str_starts_with($lead, "\n");
+        $onLine = $this->leads($head) && $lead !== '' && !str_starts_with($lead, "\n");
         if ($onLine) {
             $paragraph = $this->leadParagraph($children, $lead, $open[1], $kind === 'old', $fragment);
             if (preg_match('~^(<p\b[^>]*>)(.*?)</p>~s', $paragraph, $parts)) {
