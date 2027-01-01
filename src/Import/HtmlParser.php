@@ -19,6 +19,7 @@ use DOMDocumentType;
 use DOMElement;
 use DOMNode;
 use DOMText;
+use MarkupCarve\Carve\Option\ImportFormat;
 
 /**
  * C2-M-002, C2-M-003: parses HTML with the parser of the 0.1 importer: `Dom\HTMLDocument` (the HTML Standard's
@@ -67,6 +68,20 @@ final class HtmlParser
     public static function available(): bool
     {
         return class_exists(DOMDocument::class);
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Import\ImportInputError Without `ext-dom`, which every import that reads HTML needs.
+     */
+    public static function requireDom(ImportFormat $format): void
+    {
+        if (!self::available()) {
+            throw new ImportInputError(
+                $format,
+                ImportInputReason::InvalidInput,
+                'HTML import requires the PHP DOM extension (ext-dom)',
+            );
+        }
     }
 
     public static function html5(): bool
