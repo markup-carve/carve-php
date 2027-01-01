@@ -117,6 +117,43 @@ final class TableSettledRowsTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string, string}> The HTML of a lossy row and a header row, and the source of that one.
+     */
+    public static function headers(): array
+    {
+        $nested = '<tr><td><table><tr><td></td></tr></table></td></tr>';
+
+        return [
+            'header cells' => [$nested, '<tr><th>"</th><th>~a~</th></tr>', '|= \\" |= \\~a~ |'],
+            'a column span' => [$nested, '<tr><th>"</th><th colspan="2">~a~</th></tr>', '|= \\" |= \\~a~ | < |'],
+        ];
+    }
+
+    /**
+     * A header row that is written on its own opens the table, so it has other marks than behind the rows of the source.
+     */
+    #[DataProvider('headers')]
+    public function testAnOpenHeaderRowKeepsTheMarksAndTakesItsEscapes(string $lossy, string $row, string $source): void
+    {
+        $result = Carve::importDocument('<table>' . $lossy . $row . '</table>');
+
+        self::assertSame($source, explode("\n", $result->source)[1]);
+        self::assertSame($result->source, Carve::format($result->source));
+    }
+
+    /**
+     * The header row that opens the table keeps its place when it is written on its own.
+     */
+    public function testAnOpenFirstHeaderRowIsWrittenAlone(): void
+    {
+        $row = '<tr><td>it\'s</td><td>b</td></tr>';
+        $result = Carve::importDocument('<table><tr><th>"</th><th>~a~</th></tr>' . self::LOSSY . str_repeat($row, 20) . '</table>');
+
+        self::assertSame('|= \\" |= \\~a~ |', explode("\n", $result->source)[0]);
+        self::assertSame(1, self::rowsWrittenAgain($result->tree, $result->source));
+    }
+
+    /**
      * An escape of the first write that the row does not need still goes, and one that lint asks for still comes.
      */
     public function testAnOpenRowStillTakesTheFormOfItsOwnWrite(): void

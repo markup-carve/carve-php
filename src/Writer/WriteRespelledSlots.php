@@ -34,7 +34,11 @@ trait WriteRespelledSlots
             $flatTree = $this->nodeRead->withChildren($tree, $flat->children);
             $written = $this->writeWithDiagnostics($flatTree, $flat->layout($layout), $options, $readsSupplied);
 
-            return new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
+            $result = new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
+            $keepsTexts = $written->diagnostics === [] && !(new LostCellBlocks($this->nodeRead))->takeBlanks($tree, $result);
+            $this->flattened = $keepsTexts ? $result : null;
+
+            return $result;
         }
         $feeds = $this->feedsCellLine ? new CellLineFeeds($this->nodeRead, $this->tableFormats($layout, $options)) : null;
         $oneLine = $feeds?->without($tree);

@@ -18,6 +18,8 @@ use MarkupCarve\Carve\Layout\Layout;
  */
 trait WriteStructuralRecovery
 {
+    use WriteNamedLosses;
+
     /**
      * @var array<string, true> The codes a recovery write may settle. A `fmt` write reports a lost node as a refusal.
      */
@@ -134,33 +136,6 @@ trait WriteStructuralRecovery
         $bare = $this->inNoteForms($written->source, $options);
 
         return $bare === $written->source ? $written : new WriteResult($bare, $written->diagnostics);
-    }
-
-    /**
-     * The write of `$tree` with the losses and the table rows that another loss hides.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     * @param array<string, DecodedValue> $options
-     * @param bool $readsSupplied
-     */
-    private function withNamedLosses(Document $tree, WriteResult $written, array $options, bool $readsSupplied): WriteResult
-    {
-        $parse = fn (string $source): Document => $this->compare->positioned($source, $options);
-        $write = fn (Document $part, ?Layout $layout = null): WriteResult => $this->writeHosted($part, $layout, $options, $readsSupplied);
-        $written = (new IndependentLosses($this->nodeRead))->with($tree, $written, $write, $parse);
-        $aligned = ($options['alignTables'] ?? false) === true;
-        if (!$aligned && $this->fieldsOnly->covers($tree, $written)) {
-            return $written;
-        }
-
-        return (new TableRepair(
-            $this->nodeRead,
-            $write,
-            $parse,
-            $aligned,
-            fn (Document $tables, Layout $layout): string => $this->bareSource($tables, $layout, $options, []),
-        ))->with($tree, $written);
     }
 
     /**
@@ -666,6 +641,9 @@ trait WriteStructuralRecovery
 
             return new WriteResult($written->source, EntryOrder::sort($tree, $spaces->losses($written->diagnostics)));
         }
+        if ($this->losesOnlyBlocks($written)) {
+            return $written;
+        }
         // The fields it adds follow from the losses, so no recovery is measured by them.
         $found = (new MovedTextLosses($this->nodeRead))
             ->with($tree, $written, $this->compare->unpositioned($written->source, $options));
@@ -764,6 +742,7 @@ trait WriteStructuralRecovery
         $written = $this->writeOnceWithDiagnostics($tree, $layout, $options, $readsSupplied);
         if (
             $this->legacyRecovery || !$this->onlyStructuralLoss($written)
+            || ($tree instanceof Node && (new LostCellBlocks($this->nodeRead))->in($tree, $written))
             || ($tree instanceof Document && (new UnreadableShapes())->in($tree))
         ) {
             return $written;

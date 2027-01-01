@@ -35,6 +35,20 @@ final readonly class FormRow
     }
 
     /**
+     * Whether each cell of the row that is no mark of a span is a header cell.
+     */
+    public function isHeader(): bool
+    {
+        foreach ($this->row->children as $cell) {
+            if ($cell instanceof TableCell && !$cell->header && $cell->span === null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * The path of the content of a cell.
      */
     public function contentPath(int $cell): string
