@@ -74,6 +74,9 @@ final class RenderLossRange
         if ($text !== null && $node->start >= 0 && $entry['code'] === 'destination-denied') {
             return $this->in($node->file)->denied($text, $entry['slots'], $node, $ranges);
         }
+        if ($text !== null && $node->start >= 0 && $entry['code'] === 'carrier-attribute-dropped') {
+            return $this->ownAttribute($text, $entry['slots'], $node);
+        }
         // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
         if ($source === null || $node === null || $node->start < 0 || $node->file !== null) {
             return [-1, -1];
@@ -85,9 +88,8 @@ final class RenderLossRange
             if ($definition !== null) {
                 return $this->droppedRange($source, $entry['slots'], $definition->startOffset, $definition->endOffset, [], false);
             }
-            $literal = in_array($node->kind, [NodeType::CodeBlock, NodeType::RawBlock, NodeType::BlockExtension], true);
 
-            return $this->droppedRange($source, $entry['slots'], $start, $end, $this->childPlaces($node), $literal);
+            return $this->ownAttribute($source, $entry['slots'], $node);
         }
         if ($entry['code'] === 'destination-denied') {
             return $this->denied($source, $entry['slots'], $node, $ranges);
@@ -120,6 +122,20 @@ final class RenderLossRange
         }
 
         return $this->nodeDestination($source, $node, $node->start, $node->end);
+    }
+
+    /**
+     * @param string $source The text of the node's file.
+     * @param array<string, string|int> $slots
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array{int, int}
+     */
+    private function ownAttribute(string $source, array $slots, Node $node): array
+    {
+        $literal = in_array($node->kind, [NodeType::CodeBlock, NodeType::RawBlock, NodeType::BlockExtension], true);
+
+        return $this->droppedRange($source, $slots, $node->start, $node->end, $this->childPlaces($node), $literal);
     }
 
     /**
@@ -171,7 +187,7 @@ final class RenderLossRange
     {
         $places = [];
         foreach (Walk::allKids($node) as $child) {
-            if ($child->start < 0 || $child->file !== null) {
+            if ($child->start < 0 || $child->file !== $node->file) {
                 continue;
             }
             // The code block in the fallback of a claimed fence is the node itself.
