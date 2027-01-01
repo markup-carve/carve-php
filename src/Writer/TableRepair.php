@@ -69,7 +69,61 @@ final class TableRepair
         $split = new SplitTables($this->read, $frames, $written->diagnostics);
         $unsplit = new WriteResult($written->source, $split->unsplit(array_values($list->tables), $read));
 
-        return $split->settled($tree, $this->rowsRepaired($tree, $unsplit, $list, $frames, $read));
+        $settled = $split->settled($tree, $this->rowsRepaired($tree, $unsplit, $list, $frames, $read));
+
+        return new WriteResult($this->withEveryEscape($settled, $list), $settled->diagnostics);
+    }
+
+    /**
+     * C2-W-003, C2-W-166: a loss makes the escape rounds of its table fail, which leaves the escapes of the openers that a
+     * parse reported alone. The rows of the source itself lose nothing, so their write has the escapes a second format gives.
+     * A row that took in a cell, and one below a row span (CC-9362), keep their form.
+     */
+    private function withEveryEscape(WriteResult $written, TableList $list): string
+    {
+        $source = $written->source;
+        // A text takes a backslash before `_` where no parse reports one.
+        if (strpbrk($source, '\\_') === false) {
+            return $source;
+        }
+        $read = $this->tables($source);
+        $rows = [];
+        foreach ((new FlatTables($this->read, $list->tables, $written->diagnostics))->tables as $at => $table) {
+            $kept = isset($read[$at]) ? array_diff_key($read[$at]->rows, array_flip($table->differing($read[$at], $this->prints))) : [];
+            $rows[$at] = array_filter($kept, static fn (FormRow $row): bool => !$row->marksRowSpan());
+        }
+        $rows = array_filter($rows);
+        $places = new RowPlaces($source);
+        $escaped = [];
+        foreach ($this->written($read, $rows, []) as $at => $table) {
+            $lines = $places->of($read[$at]);
+            foreach ($table as $index => $row) {
+                $before = isset($lines[$index]) ? $places->lines($lines[$index]) : [];
+                if (($this->aligned || $row->lines !== $before) && $this->unescaped($row->lines) === $this->unescaped($before)) {
+                    $escaped[$at][$index] = $row;
+                }
+            }
+            // The padding is that of every row.
+            if ($this->aligned && count($escaped[$at] ?? []) !== count($read[$at]->rows)) {
+                unset($escaped[$at]);
+            }
+        }
+
+        return $escaped === [] ? $source : $this->placed($source, $read, $read, [], $escaped)[0];
+    }
+
+    /**
+     * The lines of a row without backslashes, and in an aligned table without padding.
+     *
+     * @param array<string> $lines
+     *
+     * @return array<string>
+     */
+    private function unescaped(array $lines): array
+    {
+        $lines = str_replace('\\', '', $lines);
+
+        return $this->aligned ? (array)preg_replace('/ +\|/', ' |', $lines) : $lines;
     }
 
     /**
