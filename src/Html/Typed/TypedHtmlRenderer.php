@@ -381,6 +381,7 @@ final class TypedHtmlRenderer
                 $this->inline->snippets,
                 $this->inline->files ?? new TypedFileScopes($doc),
                 $this->resolution,
+                $this->inline->notes(...),
             );
         }
 
