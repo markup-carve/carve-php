@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\NodeIncludeChains;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Extension\ClaimedSource;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -53,10 +54,8 @@ use MarkupCarve\Carve\Resolve\WalkView;
 use MarkupCarve\Carve\Snippet\CopyScopes;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Writer\ReadbackScope;
-use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
 use UnexpectedValueException;
-use function is_array;
 use function is_string;
 use function strlen;
 
@@ -597,10 +596,11 @@ trait ParseOperations
             if ($opts->extensions !== []) {
                 $linkKeys = (new LinkKeysByFile())->of($doc);
                 $openers = new UnclaimedOpeners($opts->extensions);
+                $written = new ClaimedSource($doc);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,
-                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? [], $openers),
+                    static fn (Node $div): string => $written->ofEngineDiv($div, $linkKeys[$div->file ?? ''] ?? [], $openers),
                     $findings,
                     $source,
                     $opts->replay?->takeClaims(),
@@ -622,22 +622,6 @@ trait ParseOperations
                 gc_enable();
             }
         }
-    }
-
-    /**
-     * C2-X-026: the canonical spelling of the blocks of a div, for the source record of an extension.
-     *
-     * @param \MarkupCarve\Carve\Node $div
-     * @param array<string, true> $linkKeys
-     * @param \MarkupCarve\Carve\Extension\UnclaimedOpeners $openers
-     *
-     * @return string
-     */
-    private static function divBody(Node $div, array $linkKeys, UnclaimedOpeners $openers): string
-    {
-        $blocks = (new TreeEncoder())->encode($div, null)['children'] ?? [];
-
-        return Writer::writeBlocks(is_array($blocks) ? $blocks : [], ['linkKeys' => $linkKeys], $openers->layout($div->children ?? []));
     }
 
     /**
