@@ -81,7 +81,7 @@ final class Includes
         $visit->walkReferences($tree, '', '', '', [self::scope(self::kids($tree), '')]);
         $visit->walk($tree, '');
         // C2-N-086: an entry of the expanded parse counts only inside the part of its file that was linted.
-        $visit->out = [...$visit->parseFindings($parsed), ...$visit->out];
+        $visit->out = self::once([...$visit->parseFindings($parsed), ...$visit->out]);
         $own = array_filter($own, $visit->references->kept(...));
         // C2-N-096: a definition one file of the expansion uses is used, and one that loses to an earlier one takes no hint.
         $kept = static function (Diagnostic $entry) use ($losing, $used): bool {
@@ -339,9 +339,53 @@ final class Includes
         }
         $part = $this->part($node, $options, $text);
         $this->parts[] = [$path . '/children/', $text, $part];
-        foreach (Linter::lintSource($part[0], $this->options) as $entry) {
+        $entries = Linter::lintSource($part[0], $this->options);
+        if (isset($node['section'])) {
+            array_push($entries, ...$this->duplicates($text));
+        }
+        foreach ($entries as $entry) {
             $this->keep($node, $text, $part, $entry, $path, $chain);
         }
+    }
+
+    /**
+     * C2-N-086: a section is linted in its whole file, where a definition or an id in it may repeat one outside it. The
+     * expanded tree does not hold that first one.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function duplicates(string $text): array
+    {
+        $options = array_intersect_key($this->options, ['extensions' => true, 'headingIds' => true]);
+        $parsed = (new TypedParse(Options::from($options, ['parse', 'resolve'])))->parse($text, true);
+
+        return array_values(array_filter(
+            $parsed->diagnostics,
+            static fn (Diagnostic $entry): bool => str_starts_with($entry->code->value, 'duplicate-'),
+        ));
+    }
+
+    /**
+     * A repeated definition that the expanded parse and the parse of its file both report is one finding.
+     *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private static function once(array $entries): array
+    {
+        $seen = [];
+
+        return array_values(array_filter($entries, static function (Diagnostic $entry) use (&$seen): bool {
+            if ($entry->file === null || $entry->range === null || !str_starts_with($entry->code->value, 'duplicate-')) {
+                return true;
+            }
+            $key = $entry->file . "\0" . $entry->range->startOffset . "\0" . $entry->code->value;
+            $first = !isset($seen[$key]);
+            $seen[$key] = true;
+
+            return $first;
+        }));
     }
 
     /**
