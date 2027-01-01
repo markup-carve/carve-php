@@ -58,6 +58,39 @@ final class GeneratedReports7806Test extends TestCase
     }
 
     /**
+     * @param string $before
+     * @param string $after
+     * @param list<string> $templates
+     */
+    #[DataProvider('diffs')]
+    public function testADiffWritesEachSnippetDefinitionOnce(string $before, string $after, array $templates): void
+    {
+        $html = Carve::renderDiff(Carve::parse($before), Carve::parse($after), new Options(roundtrip: true));
+        preg_match_all('~<template data-carve-snippets>(.*?)</template>~s', $html, $found);
+
+        self::assertSame($templates, $found[1]);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<string>}>
+     */
+    public static function diffs(): iterable
+    {
+        $one = "{\$v}: [k](/w)\n\n";
+        $two = "{\$a}: p {{ \$b }}\n\n{\$b}: x\n\n";
+
+        yield 'text in front of a use' => [$one . "a {{ \$v }}\n", $one . "n a {{ \$v }}\n", ['{$v}: [k](/w)']];
+
+        yield 'new definition and use' => ["z\n", $one . "z\n\na {{ \$v }}\n", ['{$v}: [k](/w)']];
+
+        yield 'snippet in a snippet' => [
+            $two . "a {{ \$a }}\n",
+            $two . "n a {{ \$a }}\n",
+            ['{$a}: p {{ $b }}', '{$b}: x'],
+        ];
+    }
+
+    /**
      * @return iterable<string, array{string, array<string, mixed>, array<string>}>
      */
     public static function sources(): iterable
