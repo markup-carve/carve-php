@@ -157,6 +157,15 @@ final class GeneratedLosses7806Test extends TestCase
             ['field-unspellable /children/0/children/0/value'],
         ];
 
+        yield 'definition with the target of a lost one' => [
+            [
+                ['type' => 'link_reference_definition', 'key' => 'n]', 'namespace' => 'link', 'href' => '/n'],
+                ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => "a\n\n[b]: /n"]]],
+            ],
+            "[n]]: /n\n\na\n\n\\[b]: /n\n",
+            ['structure-unspellable /children/0', 'field-unspellable /children/1/children/0/value'],
+        ];
+
         yield 'small caps with two empty texts' => [
             [
                 [
