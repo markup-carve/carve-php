@@ -254,6 +254,8 @@ final class NoteParts
                 $before = $this->scanners->read;
                 (new NoteWalk($this->scanners, $last->notes, $start, $close, $this->length, $this->walked))->walk($mark);
                 $this->walked += $this->scanners->read - $before;
+                // The walk reads in place of whole passes and may end within one, so the next read has to show it all again.
+                $this->images->dropPasses();
 
                 return;
             }

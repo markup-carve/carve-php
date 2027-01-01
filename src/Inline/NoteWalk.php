@@ -310,14 +310,12 @@ final class NoteWalk
     private function readHidden(Trail $hidden): bool
     {
         $scanner = $this->scanners->make($hidden->mark, new NotePasses(new ReadBudget(0, 0, 0), new NoteRecord()));
-        $this->images->isBeside = true;
         $this->readOn(
             $scanner,
             $hidden,
             $this->mark,
             fn (int $_): bool => ($scanner->noteStates[$this->note] ?? -1) >= 0,
         );
-        $this->images->isBeside = false;
         if (($scanner->noteStates[$this->note] ?? -1) < 0) {
             return false;
         }

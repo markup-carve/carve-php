@@ -21,11 +21,24 @@ final class PassesThatCountNotTest extends TestCase
     #[TestWith(["^[^[^[](`)]![^[`]\n]`^[[^``] %%``] %%]`]", '^[[^<code>] %%</code>]'])]
     #[TestWith(["^[^[](`)[[^[`]\n]`^[[^[``] %%``] %%]`]", '^[[^[<code>] %%</code>]'])]
     #[TestWith(["^[^[^[](`)]^[`]\n]`^[[^[``] %%``] %%]`]", '^[[^[<code>] %%</code>]'])]
+    // Here only a walk inside the note shows the `%%` outside the code span.
+    #[TestWith(["^^[^[](`)]![^]\n^[[^[``] %%``] %%]`]", '^[[^[<code>] %%</code>]'])]
+    #[TestWith(["^[^[](`)]![^[`]\n]`[^^[``] %%``] %%]`]", '[^^[<code>] %%</code>]'])]
     public function testACodeSpanKeepsItsPercent(string $end, string $expected): void
     {
         $html = Carve::render(self::front() . $end . "\n");
 
         self::assertStringContainsString($expected, $html);
+    }
+
+    /**
+     * A later comment uncovers an earlier one, and a note of an earlier part closes for a while.
+     */
+    #[TestWith(["^[![ %%[]\n%%]][`^[[ %%\n] %%]()"])]
+    #[TestWith(["^[[^![ %%]\n%%[^]()\n%%[][\n%%[^]"])]
+    public function testCommentsSettledOutOfOrderFormNoImage(string $end): void
+    {
+        self::assertStringNotContainsString('<img ', Carve::render(self::front() . $end . "\n"));
     }
 
     /**

@@ -84,12 +84,6 @@ final class NoteImages extends AltImages
     private array $keptBefore = [];
 
     /**
-     * Whether the scan stands for one that reads a note ahead. No pass over the content shows what only such a one keeps, so
-     * it is not noted as seen.
-     */
-    public bool $isBeside = false;
-
-    /**
      * Where the part starts.
      */
     private int $partStart = 0;
@@ -318,9 +312,7 @@ final class NoteImages extends AltImages
     protected function keep(int $at, int $brackets, int $delimiters): void
     {
         $loose = $this->loose;
-        if (!$this->isBeside) {
-            $this->seenNow[$at] = count($this->comments);
-        }
+        $this->seenNow[$at] = count($this->comments);
         parent::keep($at, $brackets, $delimiters);
         if ($this->loose !== $loose) {
             $this->loosen();
