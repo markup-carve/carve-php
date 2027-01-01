@@ -38,6 +38,7 @@ use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\OpaqueHtml;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Html\Typed\TypedNotes;
 use MarkupCarve\Carve\Html\Typed\TypedRenderLosses;
@@ -129,7 +130,7 @@ final class TypedDiffRenderer
     {
         try {
             if ($this->keys->equal($this->old, $this->next)) {
-                return $this->documentHtml($this->nextHtml, $this->next, $this->nextView);
+                return (new OpaqueHtml())->show($this->documentHtml($this->nextHtml, $this->next, $this->nextView));
             }
             $this->oldTitleIds();
             $this->notes = $this->diffNotes();

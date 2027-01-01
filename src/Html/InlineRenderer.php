@@ -614,7 +614,7 @@ final class InlineRenderer
             return '';
         }
         if ($this->o->rawHtml) {
-            return $value;
+            return $this->o->opaque?->hide($value) ?? $value;
         }
         $this->log->escapedRaw = true;
         if ($this->o->roundtrip) {

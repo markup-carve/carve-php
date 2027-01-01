@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Html;
+
+use Generator;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Options;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The after side of a diff at carriers, comment lines, raw HTML in notes and repeated definition objects.
+ */
+final class DiffReviewEdges8736Test extends TestCase
+{
+    /**
+     * @return \Generator<string, array{string, string, int}>
+     */
+    public static function rawNotes(): Generator
+    {
+        $raw = "```=html\n  <div style=\"white-space: pre\">\n<span>text</span>\n  <b>x</b>\n</div>\n```";
+        $note = "[^1]: n\n\n  " . str_replace("\n", "\n  ", $raw);
+        $place = "\n\n# H\n\n## I\n\n::: footnotes\nin\n:::\n\n";
+
+        yield 'unchanged' => ['old[^1]' . $place . $note, 'new[^1]' . $place . $note, 1];
+        yield 'behind the blocks' => ["old[^1]\n\n" . $note, "new[^1]\n\n" . $note, 1];
+        yield 'changed' => ['a[^1]' . $place . $note, 'a[^1]' . $place . $note . "\n\n  more", 1];
+        yield 'changed behind the blocks' => ["a[^1]\n\n" . $note, "a[^1]\n\n" . $note . "\n\n  more", 1];
+        yield 'placed now' => ["a[^1]\n\n# H\n\n" . $note, "a[^1]\n\n# H\n\n::: footnotes\n:::\n\n" . $note, 1];
+        yield 'only the column of a raw line' => [
+            'a[^1]' . $place . $note,
+            'a[^1]' . $place . str_replace("\n  <span>", "\n    <span>", $note),
+            1,
+        ];
+
+        yield 'another level' => [
+            "old[^1]\n\n# H\n\n::: footnotes\n:::\n\n" . $note,
+            "new[^1]\n\n::: footnotes\n:::\n\n" . $note,
+            2,
+        ];
+    }
+
+    #[DataProvider('rawNotes')]
+    public function testRawHtmlInANoteKeepsItsColumn(string $old, string $next, int $deleted): void
+    {
+        foreach ([[], [$this->transform()]] as $extensions) {
+            $html = $this->assertAfterSide($old, $next, new Options(rawHtml: true, extensions: $extensions));
+            self::assertSame($deleted, substr_count($html, '<del'), $html);
+        }
+    }
+
+    private function assertAfterSide(string $old, string $next, Options $options): string
+    {
+        $html = Carve::renderDiff(Carve::parse($old), Carve::parse($next), $options);
+
+        self::assertSame($this->lines(Carve::render(Carve::parse($next), $options)), $this->lines($this->after($html)), $html);
+
+        return $html;
+    }
+
+    private function after(string $html): string
+    {
+        return (string)preg_replace('~<del class="carve-diff">.*?</del>\n?|</?ins[^>]*>~s', '', $html);
+    }
+
+    /**
+     * The generated lines without their layout, which a mark moves; lines of raw HTML keep their column.
+     */
+    private function lines(string $html): string
+    {
+        return (string)preg_replace(['~\n\s*(?=</?(?:section|hr|ol|li|p|ul|dl|dt|dd|template)\b)~', '~\n+~'], "\n", trim($html));
+    }
+
+    private function transform(): ExtensionDefinition
+    {
+        return new ExtensionDefinition('org.example.same', '1.0', documentTransform: static fn (Document $doc): Document => $doc);
+    }
+}

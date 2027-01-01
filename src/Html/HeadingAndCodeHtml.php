@@ -118,7 +118,9 @@ trait HeadingAndCodeHtml
             return null;
         }
         if ($this->o->rawHtml) {
-            return str_ends_with($value, "\n") ? substr($value, 0, -1) : $value;
+            $html = str_ends_with($value, "\n") ? substr($value, 0, -1) : $value;
+
+            return $this->o->opaque?->hide($html) ?? $html;
         }
         $this->log->escapedRaw = true;
 

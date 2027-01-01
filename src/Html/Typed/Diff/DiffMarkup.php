@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed\Diff;
 
 use Closure;
 use MarkupCarve\Carve\Html\LiveValues;
+use MarkupCarve\Carve\Html\OpaqueHtml;
 
 /**
  * The HTML side of a diff (C2-H-220 to C2-H-222): diff markers, inert old regions, element slots, text runs and the
@@ -267,10 +268,12 @@ final readonly class DiffMarkup
 
     /**
      * C2-H-222: the live ids of the diff outside deletions take the values of the canonical after render, when both
-     * hold as many of a name.
+     * hold as many of a name; raw HTML is written out.
      */
     public function reconcile(string $html, string $canonical): string
     {
+        $html = (new OpaqueHtml())->show($html);
+        $canonical = (new OpaqueHtml())->show($canonical);
         $actual = $this->identityValues($html);
         $values = [];
         foreach ($this->identityValues($canonical) as $name => $expected) {

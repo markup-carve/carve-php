@@ -239,7 +239,9 @@ trait TypedHtmlRareBlocks
             return null;
         }
         if ($this->o->rawHtml) {
-            return str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
+            $html = str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
+
+            return $this->o->opaque?->hide($html) ?? $html;
         }
         $this->log->escapedRaw = true;
 

@@ -140,7 +140,7 @@ final class DiffRenderer
             $html .= ($html === '' ? '' : "\n") . $notes;
         }
 
-        return $diff->reconcile($html, $nextRender->html(clone $opts));
+        return $diff->reconcile((new OpaqueHtml())->show($html), $nextRender->html(clone $opts));
     }
 
     /**

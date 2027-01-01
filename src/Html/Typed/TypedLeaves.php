@@ -120,7 +120,7 @@ final class TypedLeaves
         }
 
         if ($this->o->rawHtml) {
-            return $node->value;
+            return $this->o->opaque?->hide($node->value) ?? $node->value;
         }
         $this->inline->log->escapedRaw = true;
 
