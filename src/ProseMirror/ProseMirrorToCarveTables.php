@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\TableSpanCheck;
 
 /**
  * @phpstan-import-type EditorAttributes from \MarkupCarve\Carve\ProseMirror\Kit
@@ -188,7 +190,8 @@ trait ProseMirrorToCarveTables
     }
 
     /**
-     * Spans stop at section boundaries (C2-B-172 to C2-B-174).
+     * Spans stop at section boundaries (C2-B-172 to C2-B-174). Where a row ends in front of a span from above, the marks
+     * would contradict the count, so the counts stand alone.
      *
      * @param array<int, PlacedRow> $placed
      * @param bool $imported
@@ -197,9 +200,44 @@ trait ProseMirrorToCarveTables
      */
     private function spanRows(array $placed, bool $imported, array &$rowsOf, array $carve): TableSpans
     {
+        $cellsOf = [];
+        foreach ($placed as $index => $row) {
+            $cellsOf[$index] = [];
+            foreach ($row['cells'] as $at => $pmCell) {
+                $cellsOf[$index][$at] = $this->cell($pmCell, $row['cellPointers'][$at]);
+            }
+        }
         $spans = new TableSpans();
+        $marked = $this->markedRows($spans, $placed, $cellsOf, $imported, $carve);
+        if (!$this->agree($placed, $marked)) {
+            $spans = new TableSpans(true);
+            $marked = $this->markedRows($spans, $placed, $cellsOf, $imported, $carve);
+        }
+        foreach ($placed as $index => $row) {
+            foreach (Kit::nodes($row['carve']['$before'] ?? null) as $comment) {
+                $rowsOf[$row['section']][] = $comment;
+            }
+            $tableRow = $this->with(['type' => 'table_row'], Kit::treeFields($row['carve']));
+            $rowsOf[$row['section']][] = $tableRow + ['children' => $marked[$index], '$pointer' => $row['pointer']];
+        }
+
+        return $spans;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\ProseMirror\TableSpans $spans
+     * @param array<int, PlacedRow> $placed
+     * @param array<int, EditorNodes> $cellsOf
+     * @param bool $imported
+     * @param array<string, mixed> $carve
+     *
+     * @return array<int, EditorNodes> The cells of each row with the marks of its spans.
+     */
+    private function markedRows(TableSpans $spans, array $placed, array $cellsOf, bool $imported, array $carve): array
+    {
         $same = $spans->limit($placed, $spans->sameRows($placed, $carve));
         $end = 0;
+        $out = [];
         foreach ($placed as $index => $row) {
             $same = $same && $spans->sameCells($row['cells'], $row['carve']);
             $pattern = $same ? ($row['carve']['$spanPattern'] ?? null) : null;
@@ -209,19 +247,36 @@ trait ProseMirrorToCarveTables
             }
             $cells = [];
             foreach ($row['cells'] as $at => $pmCell) {
-                $cell = $this->cell($pmCell, $row['cellPointers'][$at]);
-                $spans->append($cells, $cell, Kit::map($pmCell['attrs'] ?? null), $end - $index);
+                $spans->append($cells, $cellsOf[$index][$at], Kit::map($pmCell['attrs'] ?? null), $end - $index);
             }
             $spans->covered($cells);
-            foreach (Kit::nodes($row['carve']['$before'] ?? null) as $comment) {
-                $rowsOf[$row['section']][] = $comment;
-            }
-            $cells = $spans->restore($cells, $pattern);
-            $tableRow = $this->with(['type' => 'table_row'], Kit::treeFields($row['carve']));
-            $rowsOf[$row['section']][] = $tableRow + ['children' => $cells, '$pointer' => $row['pointer']];
+            $out[$index] = $spans->restore($cells, $pattern);
         }
 
-        return $spans;
+        return $out;
+    }
+
+    /**
+     * Whether the marks of the rows give the counts of their cells.
+     *
+     * @param array<int, PlacedRow> $placed
+     * @param array<int, EditorNodes> $cellsOf
+     */
+    private function agree(array $placed, array $cellsOf): bool
+    {
+        $groups = [];
+        foreach ($placed as $index => $row) {
+            $groups[$row['section']][] = (object)['type' => 'table_row', 'children' => $cellsOf[$index]];
+        }
+        try {
+            foreach ($groups as $rows) {
+                (new TableSpanCheck())->check((object)['children' => $rows], '');
+            }
+        } catch (CarveTreeError) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

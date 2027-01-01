@@ -38,11 +38,6 @@ final class TableSpans
      */
     private array $marked = [];
 
-    /**
-     * Whether the counts stand without marks, which could not line up beside a cell that has none for its count.
-     */
-    private bool $countsOnly = false;
-
     private int $cell = 0;
 
     private int $column = 0;
@@ -58,6 +53,14 @@ final class TableSpans
     private bool $header = false;
 
     /**
+     * @param bool $countsOnly Whether the counts stand without marks, which could not line up beside a cell that has none
+     *     for its count.
+     */
+    public function __construct(private bool $countsOnly = false)
+    {
+    }
+
+    /**
      * C2-W-145: finds the counts above the limit, which the writer limits and reports. Loaded marks give a count of any
      * size while the spans of the table are the loaded ones.
      *
@@ -69,7 +72,7 @@ final class TableSpans
     public function limit(array $rows, bool $sameRows): bool
     {
         if (!$this->isWide($rows)) {
-            return $sameRows;
+            return $sameRows && !$this->countsOnly;
         }
         $loaded = $spans = $sameRows;
         foreach ($rows as $row) {
@@ -83,7 +86,7 @@ final class TableSpans
                 $this->limited = $this->limited || $count > $this->written($count, $index, $at);
             }
         }
-        $this->countsOnly = $this->limited && !$loaded;
+        $this->countsOnly = $this->countsOnly || ($this->limited && !$loaded);
 
         return $sameRows && !$this->countsOnly;
     }
