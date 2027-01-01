@@ -97,12 +97,12 @@ final class MarkdownListTableBlockedSpanTest extends TestCase
     }
 
     /**
-     * The HTML of the extension reads a count above 10,000 as none, so its rows are data in Markdown too.
+     * C2-X-078: a count takes at most the rows there are, in HTML and in Markdown.
      */
-    public function testACountAboveTheBoundIsIgnored(): void
+    public function testACountAboveTheRowsTakesEveryRow(): void
     {
         $options = Opts::of(['extensions' => [ListTable::bundle()]]);
-        foreach (['10000' => true, '10001' => false, '99999999999999999999' => false] as $count => $heads) {
+        foreach (['10000' => true, '10001' => true, '99999999999999999999' => true, '0' => false] as $count => $heads) {
             foreach (['header-rows', 'Header-Rows', 'header-cols'] as $key) {
                 $list = '{' . $key . '=' . $count . "}\n::: list-table\n- - a\n- - b\n:::\n";
                 $result = (new MarkdownExporter())->export(Carve::parse($list, $options));

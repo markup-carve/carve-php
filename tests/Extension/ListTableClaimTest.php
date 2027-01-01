@@ -57,6 +57,30 @@ final class ListTableClaimTest extends TestCase
         $this->assertSame(self::PLAIN, self::html('{' . $attr . "}\n" . self::TABLE));
     }
 
+    #[DataProvider('largeCounts')]
+    public function testACountAboveTheRowsTakesEveryRow(string $count): void
+    {
+        $all = self::html("{header-rows=2}\n" . self::TABLE);
+        $this->assertStringNotContainsString('<tbody>', $all);
+        $this->assertSame($all, self::html('{header-rows=' . $count . "}\n" . self::TABLE));
+        $this->assertSame(
+            self::html("{footer-rows=2}\n" . self::TABLE),
+            self::html('{footer-rows=' . $count . "}\n" . self::TABLE),
+        );
+        $this->assertSame(
+            self::html("{header-cols=2}\n" . self::TABLE),
+            self::html('{header-cols=' . $count . "}\n" . self::TABLE),
+        );
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function largeCounts(): array
+    {
+        return ['10000' => ['10000'], '10001' => ['10001'], 'above an integer' => ['99999999999999999999']];
+    }
+
     public function testABareKeyBesideAValueLeavesTheValuedKey(): void
     {
         $html = self::html("{header-rows=1 footer-rows}\n" . self::TABLE);
