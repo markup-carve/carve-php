@@ -208,6 +208,7 @@ trait WriteKindAndLegacyChecks
      * @param array<int, array{int, int, int, int, bool}>|null $groups
      * @param bool $risk
      * @param string|null $parsed
+     * @param array<string, array<int, true>> $escapes The escapes of the local write.
      */
     private function checkedEarlySettlement(
         Node $tree,
@@ -217,8 +218,9 @@ trait WriteKindAndLegacyChecks
         ?array $groups,
         ?string $parsed,
         bool $risk,
+        array $escapes,
     ): ?WriteResult {
-        $settled = $this->settled($tree, $layout, $options, $result, $groups, $parsed, $risk);
+        $settled = $this->settled($tree, $layout, $options, $result, $groups, $parsed, $risk, $escapes);
         if ($settled !== null) {
             return $settled;
         }

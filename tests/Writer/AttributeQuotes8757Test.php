@@ -292,7 +292,7 @@ final class AttributeQuotes8757Test extends TestCase
     {
         $left = self::quote('left_double_quote', "\u{201C}");
 
-        yield 'in the same block' => ["=== \\[]{.c k=\\'{.k}{'}^[%%[^][]\"\n\n", 4, $left, 2];
+        yield 'in the same block' => ["=== \\[]{.c k=\\'{.k}{'}^[%%[^][]\"\n\n", 4, $left, 0];
 
         $right = self::quote('right_double_quote', "\u{201D}");
 
