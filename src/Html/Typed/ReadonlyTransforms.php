@@ -381,7 +381,7 @@ final class ReadonlyTransforms
             $d->range,
             $d->file,
             $d->foreignType,
-            $d->channel === Channel::RenderLoss ? $d->includedBy : null,
+            $d->includedBy,
             $d->sourceLine,
             $d->fidelity,
             $d->confidence,
