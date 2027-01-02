@@ -110,4 +110,16 @@ final class ProfilePlainPortTest extends TestCase
         self::assertSame('[\\[img: a\\]](https://e.com)' . "\n", $markdown);
         self::assertSame('<p><a href="https://e.com">[img: a]</a></p>', Carve::render($markdown));
     }
+
+    public function testDegradedTextKeepsTheAutolinkEscape(): void
+    {
+        $expected = [
+            '![x https://evil.example/a "q"](b.png)' => '[img: x https\\://evil.example/a "q"\]',
+            '| a https://e.example | b |' => 'a https\\://e.example | b',
+            '| me@x.de | www.a.de |' => 'me<!---->@x.de | www\\.a.de',
+        ];
+        foreach ($expected as $source => $markdown) {
+            self::assertSame($markdown . "\n", Carve::writeTo('markdown', Carve::parse($source), Opts::of(['profile' => 'comment'])));
+        }
+    }
 }

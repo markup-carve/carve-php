@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use MarkupCarve\Carve\Ast\Node\Table;
-use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
-use MarkupCarve\Carve\Ast\Node\TableFoot;
-use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Export\Typed\TypedTableSlots;
 
 /**
  * C2-B-213: the alignment each column takes from the head, and the alignments a Markdown table writes.
@@ -19,7 +17,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 final class TableHeadMarks
 {
     /**
-     * The `align` mark of the last head cell that starts in each column and has one.
+     * The `align` mark of the last header cell in the head that starts in each column and has one.
      *
      * @var array<int, string>
      */
@@ -38,6 +36,9 @@ final class TableHeadMarks
         $align = [];
         $valign = [];
         foreach ($grid->headCells() as [$cell, $column]) {
+            if (!$cell->header) {
+                continue;
+            }
             if ($cell->align !== null) {
                 $align[$column] = $cell->align->value;
             }
@@ -70,42 +71,21 @@ final class TableHeadMarks
      *
      * @return array<int, string>
      */
-    public function markdownAlignments(Table $table): array
+    public function markdownAlignments(Table $table, TypedTableSlots $placed): array
     {
-        $rows = $this->rows($table);
         $alignments = $this->columnAlignments($table);
-        if ($rows !== [] && $this->fullHeader($rows[0])) {
+        if ($placed->rows !== [] && $this->fullHeader($placed->rows[0]->row)) {
             return $alignments;
         }
-        foreach ($rows as $row) {
-            foreach ($row->children as $at => $cell) {
-                if ($cell instanceof TableCell && !isset($alignments[$at]) && $cell->align !== null) {
-                    $alignments[$at] = $cell->align->value;
+        foreach ($placed->rows as $row) {
+            foreach ($row->cells as $at => $cell) {
+                if ($cell->align !== null) {
+                    $alignments[$row->slots[$at]] ??= $cell->align->value;
                 }
             }
         }
 
         return $alignments;
-    }
-
-    /**
-     * @return array<\MarkupCarve\Carve\Ast\Node\TableRow>
-     */
-    private function rows(Table $table): array
-    {
-        $rows = [];
-        foreach ($table->children as $group) {
-            if (!$group instanceof TableHead && !$group instanceof TableBody && !$group instanceof TableFoot) {
-                continue;
-            }
-            foreach ($group->children as $row) {
-                if ($row instanceof TableRow) {
-                    $rows[] = $row;
-                }
-            }
-        }
-
-        return $rows;
     }
 
     /**

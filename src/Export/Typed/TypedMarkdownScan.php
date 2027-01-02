@@ -243,27 +243,6 @@ final class TypedMarkdownScan
     }
 
     /**
-     * The keys of the footnotes that a node refers to.
-     *
-     * @return array<string>
-     */
-    public function noteKeys(Document $doc, object $root, TypedMarkdownListTable $listTables): array
-    {
-        $keys = [];
-        $walker = new NodeWalker($doc);
-        $pending = [$root];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            if ($node instanceof FootnoteRef) {
-                $keys[] = $node->key;
-            }
-            array_push($pending, ...$this->writtenKids($node, $walker, $listTables));
-        }
-
-        return $keys;
-    }
-
-    /**
      * The nodes below a node. Those of a list table are in its slots: the nodes of its fallback are other objects.
      * Its caption is written behind its rows, also where the extension is off.
      *

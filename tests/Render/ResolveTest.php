@@ -227,7 +227,7 @@ final class ResolveTest extends RenderTestCase
      */
     public function testC2B172SpanCountsAndC2A089ResolvedAlign(): void
     {
-        $cell = static fn (array $extra = []): array => ['type' => 'table_cell', 'header' => false, 'children' => []] + $extra;
+        $cell = static fn (array $extra = []): array => $extra + ['type' => 'table_cell', 'header' => false, 'children' => []];
         $table = [
 
             'type' => 'table',

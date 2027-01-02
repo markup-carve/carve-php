@@ -82,6 +82,28 @@ final class TypedTableGrid
         return [$columns, $spans];
     }
 
+    /**
+     * The column that each cell starts in, by row and position: one cell object can stand in several places.
+     *
+     * @return list<list<int>>
+     */
+    public function cellColumns(Table $table): array
+    {
+        $grid = TableGrid::of($this->shadow($table));
+        $rows = [];
+        foreach ($grid->rows as [$row]) {
+            $columns = [];
+            foreach ($row->children ?? [] as $cell) {
+                if ($cell->kind === NodeType::TableCell) {
+                    $columns[] = $grid->column[spl_object_id($cell)];
+                }
+            }
+            $rows[] = $columns;
+        }
+
+        return $rows;
+    }
+
     private function shadow(Table $table): Node
     {
         $groups = [];

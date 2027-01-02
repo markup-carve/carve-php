@@ -84,6 +84,10 @@ final class ExportNoteLabels8808Test extends TestCase
                 "a[^1]\n\n{{ heads }}\n\n</#M>\n\n[^1]: = M\n",
                 "a[^1]\n\nx[^1-2]\n\n[M](#m)\n\n[^1-2]: # N\n[^1]: # M\n",
             ],
+            'headings of one text in notes' => [
+                "a[^1]\n\n{{ heads }}\n\n</#N> </#N-2>\n\n[^1]: = N\n",
+                "a[^1]\n\nx[^1-2]\n\n[N](#n) [N](#n-1)\n\n[^1-2]: # N\n[^1]: # N\n",
+            ],
             'a cell of a list table' => [
                 "::: list-table \"C[^1]\"\n- - q[^1]\n  - {{ b }}\n:::\n\n[^1]: note A\n",
                 "|  |  |\n| --- | --- |\n| q[^1] | b[^1-2] |\n\nC[^1]\n\n[^1-2]: note B\n[^1]: note A\n",

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Export\Typed;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
@@ -115,12 +116,14 @@ final class TypedNoteLabels
      *   fallback of a list table.
      * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet copy
      *   (C2-N-092).
+     * @param bool $captionsLast Reads the caption of a list table behind its rows, where Markdown writes it.
      */
     public function __construct(
         private Document $doc,
         private TypedMarkdownNodes $nodes,
         private ?TypedMarkdownListTable $listTables,
         private ?TypedCopyFiles $copyFiles,
+        private bool $captionsLast = false,
     ) {
         $this->walker = new NodeWalker($doc);
         $this->top = $this->file($doc->children, null);
@@ -314,11 +317,11 @@ final class TypedNoteLabels
 
     /**
      * The nodes below a node that the export writes, in source order; the caption of a list table comes first
-     * (C2-H-087).
+     * (C2-H-087), unless `$captionsLast` is set.
      *
      * @return array<object>
      */
-    private function written(Node $node): array
+    public function written(Node $node): array
     {
         if ($node instanceof SnippetDefinition) {
             return [];
@@ -329,8 +332,15 @@ final class TypedNoteLabels
         if ($node instanceof LeafExtension) {
             return $node->children;
         }
+        if ($this->captionsLast && $node instanceof Div && $this->listTables?->rows($node) !== null) {
+            return [...$node->children, ...$node->title ?? []];
+        }
         if ($node instanceof BlockExtension) {
             if ($this->listTables?->rows($node) !== null) {
+                if ($this->captionsLast) {
+                    return $this->listTables->slots($node);
+                }
+
                 return [...(new TypedListTableTitle())->caption($node), ...$node->slots->items['rows'] ?? []];
             }
 

@@ -143,4 +143,15 @@ final class HeadMarksRowSpanTest extends TestCase
 
         return array_values($paths);
     }
+
+    public function testOnlyAHeaderCellInTheHeadAlignsItsColumn(): void
+    {
+        $tree = static fn (string $row): Document => Carve::parse("{header-rows=2}\n|={>v} Price |\n" . $row . "\n| 42 |\n");
+
+        $data = $tree('|{<^} USD |');
+        $this->assertSame('<tr><td style="text-align: right; vertical-align: bottom;">42</td></tr>', self::bodyRow(Carve::render($data)));
+        $this->assertStringContainsString('"resolvedAlign":"right","resolvedValign":"bottom"', Carve::encodeTree($data));
+        $header = Carve::render($tree('|={<^} USD |'));
+        $this->assertSame('<tr><td style="text-align: left; vertical-align: top;">42</td></tr>', self::bodyRow($header));
+    }
 }

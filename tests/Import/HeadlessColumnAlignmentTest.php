@@ -40,6 +40,16 @@ final class HeadlessColumnAlignmentTest extends TestCase
                 "{valigns=top,top}\n| 0 |{<} 1 |\n",
                 [],
             ],
+            'C2-B-213 a header cell in the head gives its column a mark' => [
+                '<table><thead><tr><th align="right">a</th></tr></thead><tbody><tr><td align="right">1</td></tr></tbody></table>',
+                "|={>} a |\n| 1 |\n",
+                [],
+            ],
+            'C2-B-213 a data cell in the head gives none' => [
+                '<table><thead><tr><td align="right">a</td></tr></thead><tbody><tr><td align="right">1</td></tr></tbody></table>',
+                "{header-rows=1}\n|{>} a |\n|{>} 1 |\n",
+                [],
+            ],
             'a baseline column gives none, so a later bottom column keeps its marks' => [
                 self::row('valign="baseline"', 'valign="bottom"'),
                 "| 0 |{?v} 1 |\n",

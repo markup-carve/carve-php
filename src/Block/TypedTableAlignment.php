@@ -62,7 +62,8 @@ final class TypedTableAlignment
     private function headRowMarks(TableRow $row): void
     {
         foreach ($row->children as $column => $cell) {
-            if (!$cell instanceof TableCell || $cell->span !== null) {
+            // C2-B-213: a data cell in the head keeps its marks to itself.
+            if (!$cell instanceof TableCell || !$cell->header) {
                 continue;
             }
             if ($cell->align !== null) {

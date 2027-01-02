@@ -185,4 +185,54 @@ final class ListTableReferences8836Test extends TestCase
 
         return Carve::parse($source, new Options(includes: new Includes($resolver), extensions: $extensions));
     }
+
+    public function testNotesOfACaptionCountBehindThoseOfTheRows(): void
+    {
+        $source = "::: list-table \"C[^a]\"\n- - D[^b]\n:::\n\nx[^c]\n\n</#a> </#b> </#c>\n\n"
+            . "[^b]: {#b}\n  = H\n\n[^a]: {#a}\n  = H\n\n[^c]: {#c}\n  = H\n";
+        foreach ([[ListTable::bundle()], []] as $extensions) {
+            foreach (['', "{{ q }}\n\n"] as $include) {
+                $markdown = Carve::writeTo('markdown', self::parse($include . $source, $extensions, "q\n"));
+                self::assertStringContainsString("\n[H](#h-1) [H](#h) [H](#h-2)\n", $markdown);
+            }
+        }
+    }
+
+    public function testAReferenceInASlotThatNoExportWritesUsesNoDefinition(): void
+    {
+        $tree = json_decode(Carve::encodeTree(self::parse("[r]: /outer\n\n{{ q }}\n", [], "q\n")), true);
+        $paragraph = static fn (array $inline): array => ['type' => 'paragraph', 'children' => [$inline]];
+        $text = ['type' => 'text', 'value' => 'x'];
+        $link = ['type' => 'link', 'href' => '/outer', 'key' => 'r', 'namespace' => 'link', 'refForm' => 'full', 'children' => [$text]];
+        $tree['extensions'] = [['name' => 'x.y', 'version' => '1', 'required' => false, 'slots' => ['extra']]];
+        $tree['children'][] = [
+            'type' => 'block_extension',
+            'name' => 'x.y',
+            'version' => '1',
+            'children' => [],
+            'slots' => ['extra' => [$paragraph($link)]],
+            'fallback' => [$paragraph($text)],
+        ];
+        $document = Carve::decodeTree((string)json_encode($tree));
+        self::assertSame("[r]: /outer\n\nq\n\nx\n", Carve::writeTo('markdown', $document));
+        self::assertSame("[r]: /outer\n\nq\n\nx\n", Carve::writeTo('plain', $document));
+    }
+
+    public function testADefinitionWhoseKeyAnIncludedFileDefinesAgainKeepsItsLine(): void
+    {
+        $files = ['one' => "[x][r]\n\n[r]: /one\n", 'two' => "[y][s]\n", 'def' => "{\$s}: [c][k]\n\n[k]: /def\n"];
+        $expected = [
+            "[r]: /top\n\n{{ one }}\n" => ["[r]: /top\n\n[x](/one)\n", "[r]: /top\n\nx\n"],
+            "[s]: /top\n\n{{ two }}\n" => ["[y](/top)\n", "y\n"],
+            "[k]: /top\n\n{{ \$s }}\n\n{{ def }}\n" => ["[k]: /top\n\n[c](/def)\n", "[k]: /top\n\nc\n"],
+        ];
+        foreach ($expected as $source => $outputs) {
+            $resolver = static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(
+                text: $files[$request->path],
+                id: $request->path,
+            );
+            $tree = Carve::parse($source, new Options(includes: new Includes($resolver)));
+            self::assertSame($outputs, [Carve::writeTo('markdown', $tree), Carve::writeTo('plain', $tree)]);
+        }
+    }
 }

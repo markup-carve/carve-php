@@ -126,7 +126,7 @@ trait TypedMarkdownBlocks
                 => $this->attributed($node, $node->attrs, fn (): string => $this->flattened->carriedFigure($node)),
             $node instanceof RawBlock => $this->flattened->rawBlock($node),
             $node instanceof LinkReferenceDefinition
-                => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
+                => $this->leaves->linkDefinition($node),
             $node instanceof AbbreviationDef => $this->abbreviationDefinition($node),
             $node instanceof LeafExtension => $this->leafExtension($node),
             $node instanceof Frontmatter => $this->metadataBlock($node),

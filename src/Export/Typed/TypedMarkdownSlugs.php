@@ -51,6 +51,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Html\Typed\TypedNotes;
 use MarkupCarve\Carve\Resolve\GfmAnchors;
 
@@ -70,25 +71,23 @@ final class TypedMarkdownSlugs
     private array $source = [];
 
     /**
-     * The headings the export writes as headings, those of the notes behind those of the body.
+     * The headings the export writes as headings, by the object id of their note, and under 0 those of the body.
      *
-     * @var array<string, array<\MarkupCarve\Carve\Ast\Node\Heading>>
+     * @var array<int, array<\MarkupCarve\Carve\Ast\Node\Heading>>
      */
-    private array $written = ['body' => [], 'notes' => []];
+    private array $written = [];
 
     /**
-     * The object ids of the footnotes the document uses.
+     * The object ids of the footnotes the document uses, by their first reference.
      *
      * @var array<int, true>
      */
     private array $used = [];
 
     /**
-     * The list tables with a caption among the visited blocks.
-     *
-     * @var array<\MarkupCarve\Carve\Ast\Node\BlockExtension>
+     * Whether a visited list table has a caption.
      */
-    private array $captioned = [];
+    private bool $captioned = false;
 
     /**
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownLeaves $leaves
@@ -107,20 +106,23 @@ final class TypedMarkdownSlugs
     }
 
     /**
-     * The GFM slug of each heading with an id, with GFM's numbering of repeats in written order: the notes stand behind
-     * the body. An id used twice belongs to the first heading of the source (C2-H-024).
+     * The GFM slug of each heading with an id, with GFM's numbering of repeats in the order of a GFM page: the notes
+     * stand behind the body, by their first reference (C2-H-087). An id used twice belongs to the first heading of the
+     * source (C2-H-024).
      */
-    public function collect(Document $doc, TypedMarkdownScan $scan, ?TypedNoteLabels $labels): void
+    public function collect(Document $doc, TypedMarkdownScan $scan, ?TypedNoteLabels $labels, ?TypedCopyFiles $copyFiles): void
     {
         $this->used = $labels->referenced ?? [];
         foreach ($labels === null && $scan->headingInNote ? (new TypedNotes($doc))->notes : [] as $note) {
             $this->used[spl_object_id($note)] = true;
         }
-        $this->headings($doc->children, 'body');
-        if ($labels === null && $scan->headingInNote && $this->captioned !== [] && $this->addCaptionNotes($doc, $scan)) {
+        $this->headings($doc->children, 0);
+        if ($scan->headingInNote && $this->captioned) {
+            // The labels read the caption of a list table before its rows and TypedNotes may not, and Markdown writes it behind them.
+            $this->used = (new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, captionsLast: true))->referenced;
             $this->source = [];
-            $this->written = ['body' => [], 'notes' => []];
-            $this->headings($doc->children, 'body');
+            $this->written = [];
+            $this->headings($doc->children, 0);
         }
         $anchors = $this->anchors();
         $claimed = [];
@@ -138,41 +140,19 @@ final class TypedMarkdownSlugs
     }
 
     /**
-     * Counts the notes that the captions of list tables use: TypedNotes reads the fallback, which has no caption.
-     */
-    private function addCaptionNotes(Document $doc, TypedMarkdownScan $scan): bool
-    {
-        $before = count($this->used);
-        $pending = [];
-        foreach ($this->captioned as $table) {
-            array_push($pending, ...(new TypedListTableTitle())->caption($table));
-        }
-        while ($pending !== []) {
-            foreach ($scan->noteKeys($doc, array_pop($pending), $this->listTables) as $key) {
-                $note = $scan->definitions[$key] ?? null;
-                if ($note !== null && !isset($this->used[spl_object_id($note)])) {
-                    $this->used[spl_object_id($note)] = true;
-                    $pending[] = $note;
-                }
-            }
-        }
-
-        return count($this->used) > $before;
-    }
-
-    /**
      * @param array<object> $children
-     * @param string|null $place Null in a cell and a caption, whose headings get no anchor: each is one line.
+     * @param int|null $place The key in `$written`; null in a cell and a caption, whose headings get no anchor: each is one line.
      * @param bool $resolves Whether a reference resolves to the headings.
      */
-    private function headings(array $children, ?string $place, bool $resolves = true): void
+    private function headings(array $children, ?int $place, bool $resolves = true): void
     {
         foreach ($children as $child) {
             if ($child instanceof Heading) {
                 $this->heading($child, $place, $resolves);
             } elseif ($child instanceof Footnote) {
-                if (isset($this->used[spl_object_id($child)])) {
-                    $this->headings($child->children, 'notes');
+                $id = spl_object_id($child);
+                if (isset($this->used[$id])) {
+                    $this->headings($child->children, $id);
                 }
             } elseif ($child instanceof Paragraph) {
                 $this->captionHeadings($child->caption, $resolves);
@@ -185,7 +165,7 @@ final class TypedMarkdownSlugs
         }
     }
 
-    private function heading(Heading $heading, ?string $place, bool $resolves): void
+    private function heading(Heading $heading, ?int $place, bool $resolves): void
     {
         // A heading that the profile takes out is written as text.
         if ($this->profile?->allowsBlock($heading) === false) {
@@ -206,12 +186,14 @@ final class TypedMarkdownSlugs
         }
     }
 
-    private function contents(object $node, ?string $place, bool $resolves): void
+    private function contents(object $node, ?int $place, bool $resolves): void
     {
         if ($node instanceof Table) {
             $this->table($node, $resolves);
         } elseif ($node instanceof Div) {
-            $this->headings($node->children, $this->listTables->rows($node) !== null ? null : $place, $resolves);
+            $isListTable = $this->listTables->rows($node) !== null;
+            $this->captioned = $this->captioned || ($isListTable && $node->title !== null);
+            $this->headings($node->children, $isListTable ? null : $place, $resolves);
         } elseif (
             $node instanceof BlockQuote || $node instanceof Admonition || $node instanceof Directive
             || $node instanceof ListNode || $node instanceof ListItem || $node instanceof Section || $node instanceof FigureGroup
@@ -243,13 +225,13 @@ final class TypedMarkdownSlugs
      * The part of a block extension that the export writes. What a registered exporter writes is unknown, so the headings
      * keep their ids and get no anchor.
      */
-    private function extension(BlockExtension $node, ?string $place, bool $resolves): void
+    private function extension(BlockExtension $node, ?int $place, bool $resolves): void
     {
         if ($this->profile?->allowsBlock($node) === false) {
             return;
         }
         if ((new TypedListTableTitle())->caption($node) !== []) {
-            $this->captioned[] = $node;
+            $this->captioned = true;
         }
         $rows = $this->listTables->rows($node);
         if ($rows !== null) {
@@ -272,8 +254,8 @@ final class TypedMarkdownSlugs
     {
         $anchors = [];
         $given = new GfmAnchors();
-        foreach ($this->written as $headings) {
-            foreach ($headings as $heading) {
+        foreach ([0, ...array_keys($this->used)] as $place) {
+            foreach ($this->written[$place] ?? [] as $heading) {
                 $anchor = $given->next($this->slug($heading->children));
                 $anchors[spl_object_id($heading)] ??= $anchor;
             }
