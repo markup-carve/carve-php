@@ -106,6 +106,11 @@ final class TypedNoteLabels
      */
     private array $queued = [];
 
+    /**
+     * Whether an exporter writes a node that the walk met, so the references there are unknown before it runs.
+     */
+    public bool $exported = false;
+
     private TypedNoteFile $top;
 
     private NodeWalker $walker;
@@ -119,7 +124,7 @@ final class TypedNoteLabels
      *   (C2-N-092).
      * @param bool $pageOrder Reads the references as Markdown writes them: the caption of a list table behind its rows,
      *   and none in a long description.
-     * @param \MarkupCarve\Carve\Export\Typed\TypedExporters|null $without Set to skip the extensions that have an exporter.
+     * @param \MarkupCarve\Carve\Export\Typed\TypedExporters|null $exporters Set to fill `$exported`.
      */
     public function __construct(
         private Document $doc,
@@ -127,7 +132,7 @@ final class TypedNoteLabels
         private ?TypedMarkdownListTable $listTables,
         private ?TypedCopyFiles $copyFiles,
         private bool $pageOrder = false,
-        private ?TypedExporters $without = null,
+        private ?TypedExporters $exporters = null,
     ) {
         $this->walker = new NodeWalker($doc);
         $this->top = $this->file($doc->children, null);
@@ -270,9 +275,15 @@ final class TypedNoteLabels
                 if ($node instanceof IncludeNode && $node->children !== null) {
                     $file = $this->included[spl_object_id($node)] ??= $this->file($node->children, $file);
                 }
+                $this->exported = $this->exported || $this->isExported($node);
                 $this->push($pending, $this->written($node), $file);
             }
         }
+    }
+
+    private function isExported(Node $node): bool
+    {
+        return ($node instanceof BlockExtension || $node instanceof InlineExtension) && $this->exporters?->has($node) === true;
     }
 
     /**
@@ -362,8 +373,7 @@ final class TypedNoteLabels
      */
     private function isHidden(Node $node): bool
     {
-        return ($this->pageOrder && $node instanceof Image)
-            || (($node instanceof BlockExtension || $node instanceof InlineExtension) && $this->without?->has($node) === true);
+        return $this->pageOrder && $node instanceof Image;
     }
 
     private function reach(FootnoteRef $node, TypedNoteFile $file): void

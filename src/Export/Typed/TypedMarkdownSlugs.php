@@ -137,18 +137,14 @@ final class TypedMarkdownSlugs
     }
 
     /**
-     * The notes in the order of the page, or in source order where that depends on what an exporter writes.
+     * The notes in the order of the page, or in source order where an exporter may write a reference.
      *
      * @return array<int, true>
      */
     private function pageOrder(Document $doc, ?TypedCopyFiles $copyFiles): array
     {
-        $labels = new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, pageOrder: true);
-        if (!$this->exporters->any()) {
-            return $labels->referenced;
-        }
-        $sure = new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, pageOrder: true, without: $this->exporters);
-        if ($sure->referenced === $labels->referenced) {
+        $labels = new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, pageOrder: true, exporters: $this->exporters);
+        if (!$labels->exported) {
             return $labels->referenced;
         }
         $order = [];

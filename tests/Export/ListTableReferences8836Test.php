@@ -308,6 +308,30 @@ final class ListTableReferences8836Test extends TestCase
         }
     }
 
+    public function testExportersThatDecideDifferentlyKeepTheSourceOrder(): void
+    {
+        $tree = json_decode(Carve::encodeTree(Carve::parse("[^a] [^b]\n\n</#a> </#b>\n\n[^b]: {#b}\n  = H\n\n[^a]: {#a}\n  = H\n")), true);
+        foreach (['x.keep' => 'b', 'x.drop' => 'a'] as $name => $key) {
+            $reference = ['type' => 'footnote_ref', 'key' => $key, 'namespace' => 'footnote'];
+            $tree['extensions'][] = ['name' => $name, 'version' => '1', 'required' => false, 'slots' => []];
+            array_unshift($tree['children'], [
+                'type' => 'block_extension',
+                'name' => $name,
+                'version' => '1',
+                'children' => [],
+                'fallback' => [['type' => 'paragraph', 'children' => [$reference]]],
+            ]);
+        }
+        $keep = static fn (Node $node, ExportHost $host): string => $host->fallback();
+        $drop = static fn (): string => 'custom';
+        $options = new Options(extensions: [
+            (new ExtensionDefinition('x.keep', '1'))->withExporter(ExportTarget::Markdown, $keep),
+            (new ExtensionDefinition('x.drop', '1'))->withExporter(ExportTarget::Markdown, $drop),
+        ]);
+        $markdown = Carve::writeTo('markdown', Carve::decodeTree((string)json_encode($tree)), $options);
+        self::assertStringContainsString("\n[H](#h-1) [H](#h)\n", $markdown);
+    }
+
     public function testABareUrlInTheLabelOfAContainerInACellIsEscaped(): void
     {
         $source = ":::: list-table\n- - ::: box [https://example.com]\n    x\n    :::\n::::\n";

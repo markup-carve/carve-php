@@ -88,20 +88,6 @@ final class TypedExporters
         );
     }
 
-    /**
-     * Whether any extension has an exporter for the target.
-     */
-    public function any(): bool
-    {
-        foreach ($this->definitions as $definition) {
-            if (isset($definition->exporters[$this->target->value])) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     public function has(BlockExtension|InlineExtension $node): bool
     {
         $definition = $this->definitions[$node->name] ?? null;
