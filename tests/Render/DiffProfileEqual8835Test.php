@@ -166,23 +166,20 @@ final class DiffProfileEqual8835Test extends TestCase
         self::assertSame(Carve::render($tree, $options), Carve::renderDiff($tree, $tree, $options));
     }
 
-    public function testASourceLineAsksTheHostOnceForABlock(): void
+    public function testAHostThatEditsACodeBlockKeepsTheSourceLineOfEachSide(): void
     {
-        $calls = 0;
-        $options = new Options(
-            profile: RenderProfile::Article,
-            sourceLines: true,
-            codeBlockRenderer: static function (CodeBlock $node, string $html) use (&$calls): string {
-                $calls++;
-
-                return $html;
-            },
-        );
         $tree = Carve::parse("a\n\n```\nx\n```\n");
-        Carve::renderDiff($tree, Carve::parse("a\n"), $options);
-        self::assertSame(1, $calls);
-        Carve::renderDiff($tree, $tree, $options);
-        self::assertSame(2, $calls);
+        foreach ([RenderProfile::Full, RenderProfile::Article] as $profile) {
+            $options = new Options(
+                profile: $profile,
+                sourceLines: true,
+                codeBlockRenderer: static fn (CodeBlock $node, string $html): string => str_replace('<pre', '<pre class="c"', $html),
+            );
+            self::assertSame(Carve::render($tree, $options), Carve::renderDiff($tree, $tree, $options));
+            $deleted = Carve::renderDiff($tree, Carve::parse("a\n"), $options);
+            self::assertStringContainsString('&lt;pre class="c"&gt;', $deleted);
+            self::assertStringNotContainsString('data-source-line="3"', $deleted);
+        }
     }
 
     /**
