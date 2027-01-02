@@ -9,7 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A footnote adds nothing to the anchor of its heading, and headings in notes count after those of the body (carve#8788).
+ * A footnote adds nothing to the anchor of its heading, and headings in notes count after those of the body, by
+ * first use (carve#8788).
  */
 final class MarkdownHeadingFootnote8788Test extends TestCase
 {
@@ -25,7 +26,7 @@ final class MarkdownHeadingFootnote8788Test extends TestCase
             ],
             [
                 "[^p]: {#a}\n  = H\n\n[^q]: {#b}\n  = H\n\n{#c}\n= H\n\nx[^q] y[^p] </#a> </#b> </#c>\n",
-                "# H\n\nx[^q] y[^p] [H](#h-1) [H](#h-2) [H](#h)\n\n[^p]: # H\n[^q]: # H\n",
+                "# H\n\nx[^q] y[^p] [H](#h-2) [H](#h-1) [H](#h)\n\n[^p]: # H\n[^q]: # H\n",
             ],
             ["[^n]: {#a}\n  = First\n\n{#a}\n= Second\n\n[^n] </#a>\n", "# Second\n\n[^n] [First](#first)\n\n[^n]: # First\n"],
             ["= Head[^n]\n\n</#Head>\n", "# Head\\[^n\\]\n\n[Head](#head)\n"],

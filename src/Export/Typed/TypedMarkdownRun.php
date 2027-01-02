@@ -28,6 +28,11 @@ final class TypedMarkdownRun
     public bool $autolinkCandidates = false;
 
     /**
+     * The profile of the export, unless it admits everything: a node it does not admit is written as its text.
+     */
+    public ?TypedExportProfile $profile = null;
+
+    /**
      * The definitions of inline footnotes by the `spl_object_id` of their node.
      *
      * @var array<int, array{key: string, definition: string}>

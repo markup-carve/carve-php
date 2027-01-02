@@ -44,7 +44,7 @@ final class MarkdownTitles7246Test extends TestCase
         ];
 
         self::assertSame(
-            "[a](/child \"child\")\n",
+            "[r]: /root\n\n[a](/child \"child\")\n",
             Carve::writeTo('markdown', Carve::parse("[r]: /root {title=\"root\"}\n\n{{ a.crv }}\n", Opts::of($options))),
         );
     }

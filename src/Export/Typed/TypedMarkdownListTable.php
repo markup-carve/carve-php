@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Section;
+use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
@@ -30,6 +31,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Extension\AuthorAttrs;
 use SplObjectStorage;
 
@@ -52,11 +54,6 @@ final class TypedMarkdownListTable
     private const ROWS = 'rows';
 
     /**
-     * @var array<string, true>
-     */
-    private const ALIGNS = ['left' => true, 'right' => true, 'center' => true];
-
-    /**
      * @var array<string, string>
      */
     private const SPAN_MARKS = ['^' => 'rowspan', '<' => 'colspan'];
@@ -69,26 +66,26 @@ final class TypedMarkdownListTable
     private SplObjectStorage $spans;
 
     /**
-     * The blocks of each flattened cell whose caption stands behind them in the line.
+     * What the line of each flattened cell loses.
      *
-     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node\TableCell, array<\MarkupCarve\Carve\Ast\Node>>
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node\TableCell, array<array{0: \MarkupCarve\Carve\Ast\Node, 1: 'caption'|'container'}>>
      */
-    private SplObjectStorage $hosts;
+    private SplObjectStorage $flattened;
 
     public function __construct(private TypedExportLosses $losses, private TypedMarkdownNodes $nodes)
     {
         $this->spans = new SplObjectStorage();
-        $this->hosts = new SplObjectStorage();
+        $this->flattened = new SplObjectStorage();
     }
 
     /**
-     * The blocks of a cell whose captions its line holds, in source order.
+     * The blocks of a cell whose caption or container its line loses, in source order.
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node>
+     * @return array<array{0: \MarkupCarve\Carve\Ast\Node, 1: 'caption'|'container'}>
      */
-    public function captionHosts(TableCell $cell): array
+    public function flattenedLosses(TableCell $cell): array
     {
-        return $this->hosts->offsetExists($cell) ? $this->hosts[$cell] : [];
+        return $this->flattened->offsetExists($cell) ? $this->flattened[$cell] : [];
     }
 
     /**
@@ -223,11 +220,11 @@ final class TypedMarkdownListTable
             return null;
         }
         [$rows, $width] = $grid;
-        $aligns = explode(',', AuthorAttrs::value($attrs, 'aligns') ?? '');
+        $written = AuthorAttrs::value($attrs, 'aligns');
+        $aligns = TableBuilder::validList($written, false) ? explode(',', (string)$written) : [];
         $columns = [];
         for ($at = 0; $at < $width; $at++) {
-            $align = strtolower(trim($aligns[$at] ?? ''));
-            $columns[] = new TableColumn(align: isset(self::ALIGNS[$align]) ? TableAlign::from($align) : null);
+            $columns[] = new TableColumn(align: TableAlign::tryFrom(trim($aligns[$at] ?? '', " \t")));
         }
         $inlines = array_values(array_filter($title, static fn (object $node): bool => $node instanceof InlineContent));
         $caption = $inlines === [] ? null : new Caption([new Paragraph($inlines)]);
@@ -395,14 +392,14 @@ final class TypedMarkdownListTable
 
             return $cell;
         }
-        $hosts = [];
-        $inlines = $this->flatBlocks($blocks, $hosts);
+        $losses = [];
+        $inlines = $this->flatBlocks($blocks, $losses);
         if ($inlines === null || $inlines === []) {
             return new TableCell($blocks, $header);
         }
         $cell = new TableCell([new CellParagraph($inlines)], $header);
-        if ($hosts !== []) {
-            $this->hosts[$cell] = $hosts;
+        if ($losses !== []) {
+            $this->flattened[$cell] = $losses;
         }
 
         return $cell;
@@ -432,20 +429,20 @@ final class TypedMarkdownListTable
      * The blocks as one line of inlines, a caption behind its block.
      *
      * @param array<object> $children
-     * @param array<\MarkupCarve\Carve\Ast\Node> $hosts Takes the blocks that have a caption.
+     * @param array<array{0: \MarkupCarve\Carve\Ast\Node, 1: 'caption'|'container'}> $losses Takes what the line loses.
      *
      * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
-    private function flatBlocks(array $children, array &$hosts): ?array
+    private function flatBlocks(array $children, array &$losses): ?array
     {
         $inlines = [];
         foreach ($children as $child) {
             $caption = $this->nodes->captionOf($child);
             if ($caption !== null && $child instanceof Node) {
-                $hosts[] = $child;
+                $losses[] = [$child, 'caption'];
             }
-            $block = $this->flatBlock($child, $hosts);
-            $behind = $block === null || $caption === null ? [] : $this->flatBlocks($caption->children, $hosts);
+            $block = $this->flatBlock($child, $losses);
+            $behind = $block === null || $caption === null ? [] : $this->flatBlocks($caption->children, $losses);
             if ($block === null || $behind === null) {
                 return null;
             }
@@ -462,16 +459,19 @@ final class TypedMarkdownListTable
 
     /**
      * @param object $block
-     * @param array<\MarkupCarve\Carve\Ast\Node> $hosts
+     * @param array<array{0: \MarkupCarve\Carve\Ast\Node, 1: 'caption'|'container'}> $losses
      *
      * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
-    private function flatBlock(object $block, array &$hosts): ?array
+    private function flatBlock(object $block, array &$losses): ?array
     {
         if ($block instanceof BlockExtension || $block instanceof Div) {
             $rows = $this->rows($block);
             if ($rows !== null) {
-                return $this->flatTable($block, $rows, $hosts);
+                return $this->flatTable($block, $rows, $losses);
+            }
+            if ($block instanceof Div) {
+                return $this->flatDiv($block, $losses);
             }
         }
 
@@ -485,44 +485,95 @@ final class TypedMarkdownListTable
                     (string)preg_replace('/(?:\r\n|\r|\n)$/D', '', $block->value),
                 )),
             ],
-            $block instanceof ListNode => $this->flatList($block, $hosts),
-            $block instanceof BlockQuote, $block instanceof Div, $block instanceof Section => $this->flatBlocks($block->children, $hosts),
+            $block instanceof ListNode => $this->flatList($block, $losses),
+            $block instanceof BlockQuote, $block instanceof Section => $this->flatBlocks($block->children, $losses),
             default => null,
         };
     }
 
     /**
-     * A list table in a cell, the same with and without the extension: its cells, then its caption.
+     * A list table in a cell, the same with and without the extension: its label, its cells, then its caption.
      *
      * @param \MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\Div $node
      * @param \MarkupCarve\Carve\Ast\Node\ListNode $rows
-     * @param array<\MarkupCarve\Carve\Ast\Node> $hosts
+     * @param array<array{0: \MarkupCarve\Carve\Ast\Node, 1: 'caption'|'container'}> $losses
      *
      * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
-    private function flatTable(BlockExtension|Div $node, ListNode $rows, array &$hosts): ?array
+    private function flatTable(BlockExtension|Div $node, ListNode $rows, array &$losses): ?array
     {
-        $cells = $this->flatList($rows, $hosts);
+        $cells = $this->flatList($rows, $losses);
         $caption = $node instanceof Div ? $node->title ?? [] : (new TypedListTableTitle())->caption($node);
-        if ($cells === null || $caption === []) {
-            return $cells;
+        if ($cells === null) {
+            return null;
         }
-        $hosts[] = $node;
+        if ($caption !== []) {
+            $losses[] = [$node, 'caption'];
+        }
+        $label = $node instanceof Div ? $node->groupLabel : (new TypedListTableTitle())->label($node);
 
-        return [...$cells, ...$cells === [] ? [] : [new Text(' ')], ...$caption];
+        return $this->spaced([$this->flatLabel($label), $cells, $caption]);
+    }
+
+    /**
+     * A div in a cell: its title and label in bold, as outside a table, then its blocks.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Div $node
+     * @param array<array{0: \MarkupCarve\Carve\Ast\Node, 1: 'caption'|'container'}> $losses
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function flatDiv(Div $node, array &$losses): ?array
+    {
+        $losses[] = [$node, 'container'];
+        $title = $node->title ?? [];
+        $content = $this->flatBlocks($node->children, $losses);
+
+        return $content === null
+            ? null : $this->spaced([$title === [] ? [] : [new Strong($title)], $this->flatLabel($node->groupLabel), $content]);
+    }
+
+    /**
+     * The label of a container, in bold as outside a table.
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function flatLabel(?string $label): array
+    {
+        return $label === null || $label === '' ? [] : [new Strong([new Text($label)])];
+    }
+
+    /**
+     * The parts that hold something, one space apart.
+     *
+     * @param array<array<int, \MarkupCarve\Carve\Ast\InlineContent>> $parts
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function spaced(array $parts): array
+    {
+        $out = [];
+        foreach ($parts as $part) {
+            if ($part !== [] && $out !== []) {
+                $out[] = new Text(' ');
+            }
+            array_push($out, ...$part);
+        }
+
+        return $out;
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\ListNode $list
-     * @param array<\MarkupCarve\Carve\Ast\Node> $hosts
+     * @param array<array{0: \MarkupCarve\Carve\Ast\Node, 1: 'caption'|'container'}> $losses
      *
      * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
-    private function flatList(ListNode $list, array &$hosts): ?array
+    private function flatList(ListNode $list, array &$losses): ?array
     {
         $out = [];
         foreach ($list->children as $index => $item) {
-            $part = $this->flatBlocks($item instanceof ListItem ? $item->children : [], $hosts);
+            $part = $this->flatBlocks($item instanceof ListItem ? $item->children : [], $losses);
             if ($part === null) {
                 return null;
             }

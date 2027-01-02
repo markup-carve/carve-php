@@ -38,6 +38,7 @@ final class TableCells
      * @param bool $inHead
      * @param array<int, string> $aligns The column alignments the Markdown table writes.
      * @param \MarkupCarve\Carve\Preservation\ColumnCover $covered
+     * @param list<int> $slots The slot of each cell in the row that Markdown writes.
      *
      * @return array<int, int> The column of each cell.
      */
@@ -49,12 +50,13 @@ final class TableCells
         bool $inHead,
         array $aligns,
         ColumnCover $covered,
+        array $slots,
     ): array {
         $this->attributes->check($row, $path);
         $columns = $this->markerSpans($row, $path, $covered);
         foreach ($this->cells($row) as $at => $cell) {
             $column = $columns[$at] ?? $at;
-            $align = $aligns[$this->markdown ? $at : $column] ?? null;
+            $align = $aligns[$this->markdown ? $slots[$at] : $column] ?? null;
             $this->cell($cell, $path . '/children/' . $at, $firstHeader, $column < $rowHeads, $inHead, $align);
         }
 

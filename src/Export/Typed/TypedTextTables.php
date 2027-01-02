@@ -7,11 +7,7 @@ namespace MarkupCarve\Carve\Export\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Table;
-use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
-use MarkupCarve\Carve\Ast\Node\TableFoot;
-use MarkupCarve\Carve\Ast\Node\TableHead;
-use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Export\AnsiText;
 use MarkupCarve\Carve\Writer\TextClusters;
 
@@ -36,19 +32,10 @@ final class TypedTextTables
 
     private function table(Table $node): string
     {
-        $rows = [];
-        foreach ($node->children as $section) {
-            if (!$section instanceof TableHead && !$section instanceof TableBody && !$section instanceof TableFoot) {
-                continue;
-            }
-            foreach ($section->children as $row) {
-                if ($row instanceof TableRow) {
-                    $rows[] = $this->cells($row);
-                }
-            }
-        }
+        $placed = new TypedTableSlots($node);
+        $rows = array_map($this->cells(...), $placed->rows);
         if ($this->inline->ansi) {
-            $out = $this->box($rows);
+            $out = $this->box($rows, $placed->width);
         } else {
             $out = '';
             foreach ($rows as $cells) {
@@ -65,15 +52,13 @@ final class TypedTextTables
     }
 
     /**
-     * @return array<array{0: string, 1: bool}> Each cell's text and whether it is a header cell.
+     * @return array<int, array{0: string, 1: bool}> By slot, each cell's text and whether it is a header cell; a box
+     *   leaves a hole where an imported span covers a slot.
      */
-    private function cells(TableRow $row): array
+    private function cells(TypedPlacedRow $row): array
     {
         $cells = [];
-        foreach ($row->children as $cell) {
-            if (!$cell instanceof TableCell) {
-                continue;
-            }
+        foreach ($row->cells as $at => $cell) {
             if (($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
                 $this->inline->losses->record(
                     $cell,
@@ -83,9 +68,9 @@ final class TypedTextTables
             }
             // A cell a span covers writes nothing in plain text, and an empty cell in a box.
             if ($cell->span === null) {
-                $cells[] = [$this->text($cell), $cell->header];
+                $cells[$row->slots[$at]] = [$this->text($cell), $cell->header];
             } elseif ($this->inline->ansi) {
-                $cells[] = ['', $cell->header];
+                $cells[$row->slots[$at]] = ['', $cell->header];
             }
         }
 
@@ -110,14 +95,14 @@ final class TypedTextTables
     }
 
     /**
-     * @param array<array<array{0: string, 1: bool}>> $rows
+     * @param array<array<int, array{0: string, 1: bool}>> $rows
+     * @param int $columns
      */
-    private function box(array $rows): string
+    private function box(array $rows, int $columns): string
     {
         if ($rows === []) {
             return '';
         }
-        $columns = max(array_map('count', $rows));
         $clusters = new TextClusters();
         $widths = array_fill(0, $columns, 0);
         foreach ($rows as $row) {
