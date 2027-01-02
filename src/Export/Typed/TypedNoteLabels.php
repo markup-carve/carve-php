@@ -117,15 +117,16 @@ final class TypedNoteLabels
      *   fallback of a list table.
      * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet copy
      *   (C2-N-092).
-     * @param \MarkupCarve\Carve\Export\Typed\TypedExporters|null $pageOrder Set to read the references as Markdown writes
-     *   them: the caption of a list table behind its rows, and none in a long description or a registered extension.
+     * @param array<int, true>|null $pageOrder The object ids of the extensions that an exporter replaced. Set to read the
+     *   references as Markdown writes them: the caption of a list table behind its rows, and none in a long description
+     *   or a replaced extension.
      */
     public function __construct(
         private Document $doc,
         private TypedMarkdownNodes $nodes,
         private ?TypedMarkdownListTable $listTables,
         private ?TypedCopyFiles $copyFiles,
-        private ?TypedExporters $pageOrder = null,
+        private ?array $pageOrder = null,
     ) {
         $this->walker = new NodeWalker($doc);
         $this->top = $this->file($doc->children, null);
@@ -325,7 +326,7 @@ final class TypedNoteLabels
      */
     public function written(Node $node): array
     {
-        if ($node instanceof SnippetDefinition) {
+        if ($node instanceof SnippetDefinition || $this->isHidden($node)) {
             return [];
         }
         if ($node instanceof InlineExtension) {
@@ -333,9 +334,6 @@ final class TypedNoteLabels
         }
         if ($node instanceof LeafExtension) {
             return $node->children;
-        }
-        if ($this->pageOrder !== null && $this->isHidden($node, $this->pageOrder)) {
-            return [];
         }
         if ($this->pageOrder !== null && $node instanceof Div && $this->listTables?->rows($node) !== null) {
             return [...$node->children, ...$node->title ?? []];
@@ -359,12 +357,11 @@ final class TypedNoteLabels
     }
 
     /**
-     * Whether the page lacks what the walk finds below a node: Markdown writes no long description, and what an
-     * exporter writes is unknown.
+     * Whether the page lacks what the walk finds below a node; Markdown writes no long description.
      */
-    private function isHidden(Node $node, TypedExporters $exporters): bool
+    private function isHidden(Node $node): bool
     {
-        return $node instanceof Image || (($node instanceof BlockExtension || $node instanceof InlineExtension) && $exporters->has($node));
+        return $this->pageOrder !== null && ($node instanceof Image || isset($this->pageOrder[spl_object_id($node)]));
     }
 
     private function reach(FootnoteRef $node, TypedNoteFile $file): void

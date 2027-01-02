@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Extension\Bundle;
@@ -238,6 +240,66 @@ final class ListTableReferences8836Test extends TestCase
         $options = new Options(extensions: [$extension]);
         $markdown = Carve::writeTo('markdown', Carve::decodeTree((string)json_encode($tree)), $options);
         self::assertStringContainsString("\n[H](#h)\n", $markdown);
+    }
+
+    public function testASectionBesideAHeadingInANoteIsExported(): void
+    {
+        foreach (['' => "s\n\nx[^a]\n\n[^a]: # H\n", "{{ q }}\n\n" => "s\n\nq\n\nx[^a]\n\n[^a]: # H\n"] as $include => $markdown) {
+            $tree = json_decode(Carve::encodeTree(self::parse($include . "x[^a]\n\n[^a]: {#a}\n  = H\n", [], "q\n")), true);
+            $text = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 's']]];
+            array_unshift($tree['children'], ['type' => 'section', 'children' => [$text]]);
+            self::assertSame($markdown, Carve::writeTo('markdown', Carve::decodeTree((string)json_encode($tree))));
+        }
+    }
+
+    /**
+     * @return array<string, array{\Closure, string, string}>
+     */
+    public static function exporters(): array
+    {
+        return [
+            'fallback' => [static fn (Node $node, ExportHost $host): string => $host->fallback(), '[H](#h-1) [H](#h)', '[Beta](#beta)'],
+            'wrapped' => [
+                static fn (Node $node, ExportHost $host): string => '<i>' . $host->fallback() . '</i>',
+                '[H](#h-1) [H](#h)',
+                '[Beta](#beta)',
+            ],
+            'replaced' => [static fn (): string => 'custom', '[H](#h) H', 'Beta'],
+        ];
+    }
+
+    #[DataProvider('exporters')]
+    public function testANoteCountsWhereAnExporterWritesTheFallback(Closure $exporter, string $same, string $unique): void
+    {
+        $extension = (new ExtensionDefinition('x.y', '1'))->withExporter(ExportTarget::Markdown, $exporter);
+        $sources = [
+            "x[^a]\n\n</#a> </#b>\n\n[^a]: {#a}\n  = H\n\n[^b]: {#b}\n  = H\n" => $same,
+            "x[^a]\n\n</#a> </#b>\n\n[^b]: {#b}\n  = H\n\n[^a]: {#a}\n  = H\n" => $same,
+            "x\n\n</#b>\n\n[^b]: {#b}\n  = Beta\n" => $unique,
+        ];
+        $reference = ['type' => 'footnote_ref', 'key' => 'b', 'namespace' => 'footnote'];
+        $extended = static fn (string $type, array $fallback): array => [
+            'type' => $type,
+            'name' => 'x.y',
+            'version' => '1',
+            'children' => [],
+            'fallback' => $fallback,
+        ];
+        $paragraph = static fn (array $inline): array => ['type' => 'paragraph', 'children' => [$inline]];
+        foreach ($sources as $source => $links) {
+            $blocks = [
+                $extended('block_extension', [$paragraph($reference)]),
+                $paragraph($extended('inline_extension', [$reference])),
+            ];
+            foreach ($blocks as $block) {
+                $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
+                $tree['extensions'] = [['name' => 'x.y', 'version' => '1', 'required' => false, 'slots' => []]];
+                array_unshift($tree['children'], $block);
+                $options = new Options(extensions: [$extension]);
+                $markdown = Carve::writeTo('markdown', Carve::decodeTree((string)json_encode($tree)), $options);
+                self::assertStringContainsString("\n\n$links\n\n", $markdown, $block['type'] . ': ' . $source);
+            }
+        }
     }
 
     public function testABareUrlInTheLabelOfAContainerInACellIsEscaped(): void

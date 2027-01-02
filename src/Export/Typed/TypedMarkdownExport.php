@@ -73,6 +73,13 @@ final class TypedMarkdownExport
 
     private TypedMarkdownListMarks $marks;
 
+    /**
+     * The extensions whose fallback the first run did not write, by object id; set for a second run.
+     *
+     * @var array<int, true>|null
+     */
+    private ?array $replaced = null;
+
     public function __construct(private Options $o)
     {
         $this->marks = new TypedMarkdownListMarks();
@@ -152,8 +159,14 @@ final class TypedMarkdownExport
         }
         $this->run->gfmNoteLabels = $this->gfmNoteLabels($doc, $scan, $copyFiles);
         $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables, $this->exporters, $this->profile);
-        $slugs->collect($doc, $scan, $this->run->notes, $copyFiles);
+        $slugs->collect($doc, $scan, $this->run->notes, $copyFiles, $this->replaced ?? []);
         $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
+        if ($this->replaced === null && $slugs->isStale($doc, $copyFiles)) {
+            // Only the run of an exporter tells whether it writes its fallback, and the anchors depend on that.
+            $this->replaced = $this->exporters->replaced;
+
+            return $this->write($doc, $origin, $standIns, $copyFiles);
+        }
         $this->unwrittenNoteMetadata($doc);
         $this->run->losses->settleAbbreviations($this->run->expansions);
         $body = AnsiText::trimEnd((string)preg_replace('/^\n+/', '', $written));

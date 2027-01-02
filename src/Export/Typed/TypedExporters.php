@@ -33,6 +33,13 @@ final class TypedExporters
     private WeakMap $kept;
 
     /**
+     * The nodes whose exporter wrote its output without the fallback, by object id.
+     *
+     * @var array<int, true>
+     */
+    public array $replaced = [];
+
+    /**
      * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Export\ExportTarget $target
      */
@@ -62,6 +69,9 @@ final class TypedExporters
         });
         $output = $this->definitions[$node->name]->exporters[$this->target->value]->export($node, $host);
         $this->kept[$node] = $output === $written;
+        if ($written === null) {
+            $this->replaced[spl_object_id($node)] = true;
+        }
 
         return $output;
     }
