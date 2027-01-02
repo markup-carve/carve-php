@@ -19,6 +19,7 @@ final readonly class FixRun
      *     where a pass rewrote a block around it, which ends the run.
      * @param bool $withheld An edit was left out, so another attempt from the new source can find more.
      * @param array<int, string> $bullets The site key of each fixed `+` mark, by its offset in the fixed source.
+     * @param int $moves The passes that moved fence options.
      */
     public function __construct(
         public FixFindings $findings,
@@ -27,12 +28,21 @@ final readonly class FixRun
         public ?FixKeptText $kept,
         public bool $withheld = false,
         public array $bullets = [],
+        private int $moves = 0,
     ) {
     }
 
     public function withWithheld(bool $withheld): self
     {
-        return new self($this->findings, $this->applied, $this->maps, $this->kept, $withheld, $this->bullets);
+        return new self($this->findings, $this->applied, $this->maps, $this->kept, $withheld, $this->bullets, $this->moves);
+    }
+
+    /**
+     * The passes that count toward the limit. One that moves fence options exposes no other finding, so it does not.
+     */
+    public function passes(): int
+    {
+        return count($this->maps) - $this->moves;
     }
 
     public function applies(string $code): bool
