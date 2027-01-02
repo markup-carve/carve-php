@@ -137,4 +137,24 @@ final class TableCellHardBreakFragment7898Test extends TestCase
             self::assertSame([], $written->diagnostics);
         }
     }
+
+    /**
+     * C2-L-006: only the unusable break is left out, so a line comment of the cell still ends.
+     */
+    public function testAnUnusableBreakKeepsTheOthers(): void
+    {
+        $parsed = Carve::parseWithLayout("| a %% hi |\n| ^ |\n+ b |\n+ c |\n");
+        $tree = Carve::decodeTree(str_replace('" b c"', '" b  c"', Carve::encodeTree($parsed->tree)));
+        $written = Carve::writeWithDiagnostics($tree, null, $parsed->layout);
+        self::assertSame("| a %% hi |\n| ^ |\n+ b  c |\n+ |\n", $written->source);
+        self::assertSame([], $written->diagnostics);
+
+        $parsed = Carve::parseWithLayout("| %% x |\n+ a{*c*}\\ |\n+ b |\n");
+        $tree = json_decode(Carve::encodeTree($parsed->tree), false, 512, JSON_THROW_ON_ERROR);
+        $block = $tree->children[0]->children[0]->children[0]->children[0]->children[0];
+        $block->children = array_values(array_filter($block->children, static fn (object $node): bool => $node->type !== 'strong'));
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)), null, $parsed->layout);
+        self::assertSame("| %% x |\n+ a\\ |\n+ b |\n", $written->source);
+        self::assertSame([], $written->diagnostics);
+    }
 }

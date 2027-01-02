@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
@@ -54,18 +55,15 @@ trait TableWriterRules4
                 return [];
             }
             $target = $this->nodeAt($cell, $path, $wrap->path);
-            if ($target === null) {
-                return [];
-            }
-            if (!$target instanceof ReadonlyText) {
+            if ($target !== null && !$target instanceof ReadonlyText) {
                 // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content,
                 // behind text that ends in the joining space or behind a hard break.
                 if ($wrap->offset !== 0 || isset($starts[$wrap->path]) || !$this->startsFragment($cell, $path, $wrap->path)) {
                     return [];
                 }
                 $starts[$wrap->path] = true;
-            } elseif (!$this->joinsText($cell, $path, $target, $wrap)) {
-                return [];
+            } elseif ($target !== null && !$this->joinsText($cell, $path, $target, $wrap)) {
+                continue;
             } else {
                 $points[] = [$wrap->path, $wrap->offset];
             }
@@ -82,7 +80,8 @@ trait TableWriterRules4
     /**
      * Whether the recorded break still has its joining space, without which the split would drop a byte of an edited text.
      * The fragment also has to read back with the text before it: no other blank at the break, and a text starts a
-     * fragment only where its place does (C2-L-021).
+     * fragment only where its place does (C2-L-021). Behind a line comment or a hard break the line has to end, whatever
+     * follows.
      */
     private function joinsText(Node $cell, string $path, Node $text, LayoutWrap $wrap): bool
     {
@@ -91,11 +90,22 @@ trait TableWriterRules4
         if ($offset > 0 && ($value[$offset - 1] ?? '') !== ' ') {
             return false;
         }
+        if (strspn($value, " \t", 0, $offset) === $offset && $this->endsLine($cell, $path, $wrap->path)) {
+            return true;
+        }
         if (strspn($value, " \t", $offset) > 0 || ($offset > 1 && strspn($value, " \t", $offset - 2, 1) > 0)) {
             return false;
         }
 
         return $offset > 0 || $this->startsFragment($cell, $path, $wrap->path);
+    }
+
+    private function endsLine(Node $cell, string $path, string $at): bool
+    {
+        $cut = (int)strrpos($at, '/') + 1;
+        $before = $this->nodeAt($cell, $path, substr($at, 0, $cut) . ((int)substr($at, $cut) - 1));
+
+        return $before instanceof HardBreak || $before instanceof Comment;
     }
 
     /**
