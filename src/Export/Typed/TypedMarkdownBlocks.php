@@ -252,7 +252,7 @@ trait TypedMarkdownBlocks
         $this->attributesLoss($node, $node->attrs);
         $content = MarkdownSyntax::clean($node->value);
         $info = $this->fenceInfo($node);
-        $delimiter = CodeFence::safe($this->expandedTabs($content), str_contains($info, '`') ? '~' : '`');
+        $delimiter = CodeFence::safe($this->expandedTabs($content), str_contains($info, '`') ? '~' : '`', ' {0,3}');
         $body = $content === '' || str_ends_with($content, "\n") ? $content : $content . "\n";
         $separator = $delimiter[0] === '~' && str_starts_with($info, '~') ? ' ' : '';
 

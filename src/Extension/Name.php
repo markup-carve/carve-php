@@ -165,6 +165,15 @@ enum Name: string
         foreach ($options as $key => $value) {
             $name = is_string($key) ? lcfirst(str_replace('_', '', ucwords($key, '_'))) : '';
             $this->checkOption($key, $value, $parameters[$name] ?? null);
+            // The lists of a configuration hold strings, `levels` numbers, and the bibliography checks its own items.
+            $type = $name === 'levels' ? 'int' : 'string';
+            $isWrong = static fn ($element): bool => !self::matches($element, $type);
+            if (is_array($value) && $name !== 'bibliography' && array_filter($value, $isWrong) !== []) {
+                throw $this->refused(
+                    sprintf('Carve extension option "%s" for "%s" must be a list of type %s.', $key, $this->value, $type),
+                    (string)$key,
+                );
+            }
             $arguments[$name] = (is_string($value) ? self::enumOf($value, $parameters[$name] ?? null) : null) ?? $value;
         }
         foreach ($parameters as $name => $parameter) {

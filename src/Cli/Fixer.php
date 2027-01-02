@@ -237,7 +237,7 @@ final class Fixer
             }
             $added = $run->findings->addedSites($original, $this->allowedCodes($original, $run));
             // A run that ends at the limit may repeat one edit that leaves its own finding, as in `~{~`.
-            $ended = count($run->maps) < self::MAX_PASSES;
+            $ended = $run->passes() < self::MAX_PASSES;
             if ($added === null && $lost === [] && $this->excluded === [] && $ended) {
                 $rewritten = $run->kept === null || !$run->kept->isEmpty() && $run->applies('plus-attach');
 
@@ -271,18 +271,27 @@ final class Fixer
     private function run(FixFindings $findings): FixRun
     {
         $applied = $maps = $braced = [];
-        $rounds = 0;
+        $rounds = $moves = 0;
         $bullets = $this->fixedBullets;
         $kept = $this->kept;
         while (true) {
             $selected = $kept === null ? [] : self::nonconflicting($this->edits($findings, $kept));
+            $unmoved = [];
+            $moving = ($selected[0]->fence ?? null) !== null;
+            if ($kept !== null && $moving) {
+                [$selected, $unmoved] = (new FenceMoves($findings->source))->holding($selected);
+                $kept = $kept->with($unmoved);
+            }
+            if ($selected === [] && $unmoved !== []) {
+                continue;
+            }
             $selected = $this->marks->spelled($findings->source, $selected, $braced);
             $next = $findings->source;
             foreach (array_reverse($selected) as $edit) {
                 $next = substr_replace($next, $edit->text, $edit->start, $edit->end - $edit->start);
             }
-            if (count($maps) === self::MAX_PASSES || $kept === null || $next === $findings->source) {
-                return new FixRun($findings, $applied, $maps, $kept, bullets: $bullets);
+            if ((!$moving && count($maps) - $moves === self::MAX_PASSES) || $kept === null || $next === $findings->source) {
+                return new FixRun($findings, $applied, $maps, $kept, bullets: $bullets, moves: $moves);
             }
             $map = new FixMap($findings->source, $selected);
             $fixed = new FixFindings($next, $this->typed, $this->includes);
@@ -297,6 +306,7 @@ final class Fixer
             }
             array_push($applied, ...$selected);
             $maps[] = $map;
+            $moves += $moving ? 1 : 0;
             $kept = $kept->moved($map);
             $bullets = $this->movedBullets($bullets, $selected, $map);
             $findings = $fixed;
@@ -445,13 +455,19 @@ final class Fixer
 
                 continue;
             }
-            $edits[] = new FixEdit($edit[0], $edit[1], $edit[2], $edit[3], $site);
+            $edits[] = new FixEdit($edit[0], $edit[1], $edit[2], $edit[3], $site, $edit[4] ?? null);
         }
 
         // A new item can turn the lines below it into code, so the other edits wait for a pass without one.
         $opened = $this->bulletEdits($findings, $bullets, $kept);
         if ($opened !== []) {
             return $opened;
+        }
+
+        // The tree of a source with moved fence options can only be compared where nothing else was edited.
+        $moves = array_values(array_filter($edits, static fn (FixEdit $edit): bool => $edit->fence !== null));
+        if ($moves !== []) {
+            return $moves;
         }
 
         // The edits of a heading hold only together, so they wait for a pass without other edits to conflict with.

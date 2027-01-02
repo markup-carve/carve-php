@@ -40,4 +40,10 @@ final class Help6930Test extends TestCase
         self::assertSame(0, $status);
         self::assertSame(1, substr_count($import, '--directory'));
     }
+
+    public function testTheHelpOfFixLeavesOutTheSummaryItRefuses(): void
+    {
+        self::assertStringContainsString('--llms', self::call(['lint', '--help'])[1]);
+        self::assertStringNotContainsString('--llms', self::call(['fix', '--help'])[1]);
+    }
 }
