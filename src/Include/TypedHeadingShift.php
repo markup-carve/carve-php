@@ -104,12 +104,12 @@ final readonly class TypedHeadingShift
     }
 
     /**
-     * Walks the expansion as the engine did, last block first, so the clamp findings keep its order.
+     * C2-N-087: walks the expansion in document order, so the first reach of a clamped heading comes first.
      */
     private function change(TypedExpansion $expansion, int $amount): void
     {
         $stack = [];
-        foreach ($expansion->children as $child) {
+        foreach (array_reverse($expansion->children) as $child) {
             if ($child instanceof TypedFrameBuilder) {
                 $stack[] = new TypedShiftEntry($child, $expansion, $child->leaves);
             }
@@ -121,12 +121,12 @@ final readonly class TypedHeadingShift
                 $this->level($entry, $amount);
             }
             $leaves = $item->leaves ?? $entry->leaves;
-            foreach ($item->children as $child) {
+            foreach (array_reverse($item->children) as $child) {
                 if ($child instanceof TypedFrameBuilder) {
                     $stack[] = new TypedShiftEntry($child, $entry->expansion, $leaves);
                 }
             }
-            foreach ($item->expansion->children ?? [] as $child) {
+            foreach (array_reverse($item->expansion->children ?? []) as $child) {
                 if ($child instanceof TypedFrameBuilder && $item->expansion !== null) {
                     $stack[] = new TypedShiftEntry($child, $item->expansion, $child->leaves);
                 }

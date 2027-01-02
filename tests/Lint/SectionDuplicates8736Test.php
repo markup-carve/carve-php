@@ -164,6 +164,27 @@ final class SectionDuplicates8736Test extends TestCase
         self::assertSame($expected, $found);
     }
 
+    /**
+     * C2-N-087: the first reach in document order supplies the path.
+     */
+    public function testAClampedHeadingReachedTwiceTakesTheFirstPath(): void
+    {
+        $includes = new Includes(static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(
+            $request->path === 'f.crv' ? "= T\n\n> {{ g.crv }}\n\n{{ g.crv }}\n" : "= G\n",
+            $request->path,
+        ));
+        $options = new Options(includes: $includes);
+        $source = "{{ f.crv @shift:-1 }}\n";
+        $own = '/children/0/children/0';
+        $first = '/children/0/children/1/children/0/children/0';
+        $second = '/children/0/children/2/children/0';
+
+        self::assertSame([$own, $first], array_column(Carve::lint($source, $options), 'path'));
+        foreach ([Carve::renderWithDiagnostics($source, $options), Engine::parseWithDiagnostics($source, $options)] as $result) {
+            self::assertSame([$own, $first, $second], array_column($result->diagnostics, 'path'));
+        }
+    }
+
     public function testAFindingInsideAClaimedExtensionIsKept(): void
     {
         $includes = new Includes(static fn (IncludeRequest $request): IncludeResponse|IncludeFailure => $request->path === 'f.crv'
