@@ -138,7 +138,7 @@ final class GfmAbbreviationExpansion
             $base .= "\u{E201}";
         }
         // Tags are matched too, so comment-like text inside a quoted attribute value stays literal.
-        $pattern = '/<!--[\s\S]*?-->|<\/?[A-Za-z][A-Za-z0-9:-]*\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/';
+        $pattern = '/<!--[\s\S]*?-->|<\/?[A-Za-z][A-Za-z0-9:-]*\b(?:[^<>"\']++|"[^"]*"|\'[^\']*\')*>/';
         $html = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, $base): string {
             if (!str_starts_with($match[0], '<!--')) {
                 return $match[0];
@@ -177,7 +177,7 @@ final class GfmAbbreviationExpansion
             $base .= "\u{E401}";
         }
         $pattern = '/(?<=' . preg_quote($authored, '/') . ')(?:<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<![A-Za-z][^>]*>'
-            . '|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)/u';
+            . '|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']++|"[^"]*"|\'[^\']*\')*>)/u';
         preg_match_all($pattern, $inner, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $tags = array_map(static fn (array $tag): array => [$tag[0][0], strtolower($tag[1][0] ?? ''), $tag[0][1]], $found);
         $read = self::readTags($tags, $inner, $authored);
@@ -281,7 +281,7 @@ final class GfmAbbreviationExpansion
 
     private static function inlineBreaks(string $source, string $html): ?string
     {
-        $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
+        $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']++|"[^"]*"|\'[^\']*\')*>/i';
         preg_match_all($pattern, $html, $matches, PREG_SET_ORDER);
         $tags = [];
         $protected = [];
@@ -344,7 +344,7 @@ final class GfmAbbreviationExpansion
      */
     private static function strikeSpans(string $html): array
     {
-        $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
+        $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']++|"[^"]*"|\'[^\']*\')*>/i';
         preg_match_all($pattern, $html, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $open = [];
         $spans = [];

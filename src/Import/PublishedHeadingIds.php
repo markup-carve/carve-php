@@ -152,7 +152,7 @@ final class PublishedHeadingIds
     private static function skipped(array $children, array $ids): array
     {
         $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
-        $json = (new TreeNumbers())->shortest(json_encode($document, JSON_THROW_ON_ERROR, DeepJson::DEPTH));
+        $json = (new TreeNumbers())->text($document, JSON_THROW_ON_ERROR, DeepJson::DEPTH);
         $doc = TreeReader::read($json, []);
         $copies = self::headingsOf($doc);
         /** @var \WeakMap<\MarkupCarve\Carve\Node, string> $published */

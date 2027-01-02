@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Resolve\TableGrid;
 use MarkupCarve\Carve\Resolve\TakenColumns;
 use stdClass;
@@ -215,7 +216,11 @@ final class Kit
                     $name,
                     is_string($value)
                         ? $value
-                        : json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, DeepJson::DEPTH),
+                        : (string)(new TreeNumbers())->encode(
+                            $value,
+                            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+                            DeepJson::DEPTH,
+                        ),
                 ];
             }
         }
@@ -504,7 +509,7 @@ final class Kit
      */
     public static function encode(array $value, int $flags = 0): string
     {
-        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR | $flags, DeepJson::DEPTH);
+        return (new TreeNumbers())->text($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | $flags, DeepJson::DEPTH);
     }
 
     private static function arrays(mixed $value): mixed

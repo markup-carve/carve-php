@@ -48,6 +48,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\View\CopiedClaim;
@@ -389,5 +390,30 @@ final class TypedMarkdownCopy
         $this->bytes += $this->attrsBytes($attrs);
 
         return $node->withPos(null);
+    }
+
+    /**
+     * Expander::rendersAsOne(): an element that takes the carriers itself, a link only where no note mark moves out
+     * behind it.
+     */
+    public function rendersAsOne(InlineContent $node): bool
+    {
+        if (
+            $node instanceof Emphasis || $node instanceof Strong || $node instanceof Underline || $node instanceof Strike
+            || $node instanceof Highlight || $node instanceof Superscript || $node instanceof Subscript
+            || $node instanceof Insert || $node instanceof Delete || $node instanceof Span || $node instanceof Code
+        ) {
+            return true;
+        }
+        if (!$node instanceof Link) {
+            return false;
+        }
+        foreach ((new NodeWalker($node))->walk() as $kid) {
+            if ($kid instanceof FootnoteRef || $kid instanceof InlineFootnote || $kid instanceof SnippetUse) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

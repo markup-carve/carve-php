@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Merge;
 
 use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use stdClass;
 
 /**
@@ -145,7 +146,7 @@ final class JsonValue
     {
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
 
-        return (string)json_encode($value, $flags, DeepJson::DEPTH);
+        return (string)(new TreeNumbers())->encode($value, $flags, DeepJson::DEPTH);
     }
 
     public function pointer(string $path, string|int $key): string

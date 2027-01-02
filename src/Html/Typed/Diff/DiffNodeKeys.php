@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use WeakMap;
 
 /**
@@ -256,7 +257,7 @@ final class DiffNodeKeys
     {
         if (is_float($value)) {
             // An integral float reads back as the integer its JSON text decodes to.
-            $value = json_decode((string)json_encode($value));
+            $value = json_decode((string)(new TreeNumbers())->encode($value));
         }
 
         return match (true) {
@@ -290,7 +291,7 @@ final class DiffNodeKeys
         }
         if ($value instanceof JsonValue) {
             // The tree JSON reads a payload as arrays, so an empty object is an empty list there.
-            return 'J' . $this->label((string)json_encode(DeepJson::decode($value->json, true), 0, DeepJson::DEPTH));
+            return 'J' . $this->label((string)(new TreeNumbers())->encode(DeepJson::decode($value->json, true), 0, DeepJson::DEPTH));
         }
         if ($value instanceof Attributes) {
             return $this->attributes($value, $deep);

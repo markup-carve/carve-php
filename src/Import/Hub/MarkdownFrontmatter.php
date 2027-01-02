@@ -42,19 +42,30 @@ final readonly class MarkdownFrontmatter
         if (preg_match('/\A(---|\+\+\+)[ \t]*(?:\r\n|\r|\n)/', $input, $open) !== 1) {
             return null;
         }
-        $fence = preg_quote($open[1], '/');
-        $start = strlen($open[0]);
-        if (preg_match('/(?:\A|\r\n|\r|\n)' . $fence . '[ \t]*(?:\r\n|\r|\n|\z)/', $input, $close, PREG_OFFSET_CAPTURE, $start - 1) !== 1) {
+        $body = $this->body($input, strlen($open[0]), $open[1]);
+        // A bare `---` also starts a CommonMark thematic break. Only a mapping-shaped body makes it metadata (#2799).
+        if ($body === null || ($open[1] === '---' && !$this->isMapping($body[0]))) {
+            return null;
+        }
+
+        return [$open[1] === '---' ? 'yaml' : 'toml', $this->joined($body[0]), $body[1]];
+    }
+
+    /**
+     * The lines from `$start` to the closing fence, and the offset behind the line of that fence; null without one.
+     *
+     * @return array{array<int, string>, int}|null
+     */
+    private function body(string $input, int $start, string $fence): ?array
+    {
+        $closer = '/(?:\r\n|\r|\n)' . preg_quote($fence, '/') . '[ \t]*(?:\r\n|\r|\n|\z)/';
+        if (preg_match($closer, $input, $close, PREG_OFFSET_CAPTURE, $start - 1) !== 1) {
             return null;
         }
         $at = (int)$close[0][1];
         $lines = $at < $start ? [] : (preg_split('/\r\n|\r|\n/', substr($input, $start, $at - $start)) ?: []);
-        // A bare `---` also starts a CommonMark thematic break. Only a mapping-shaped body makes it metadata (#2799).
-        if ($open[1] === '---' && !$this->isMapping($lines)) {
-            return null;
-        }
 
-        return [$open[1] === '---' ? 'yaml' : 'toml', $this->joined($lines), $at + strlen($close[0][0])];
+        return [$lines, $at + strlen($close[0][0])];
     }
 
     /**
@@ -64,14 +75,12 @@ final readonly class MarkdownFrontmatter
      */
     private function typed(string $input): ?array
     {
-        $typed = '/\A--- ?(yaml|toml|json)[ \t]*(?:\r\n|\r|\n)((?:[^\r\n]*(?:\r\n|\r|\n))*?)---[ \t]*(?:\r\n|\r|\n|\z)/';
-        if (preg_match($typed, $input, $match) !== 1) {
+        if (preg_match('/\A--- ?(yaml|toml|json)[ \t]*(?:\r\n|\r|\n)/', $input, $open) !== 1) {
             return null;
         }
-        $lines = preg_split('/\r\n|\r|\n/', $match[2]) ?: [];
-        array_pop($lines);
+        $body = $this->body($input, strlen($open[0]), '---');
 
-        return [$match[1], $this->joined($lines), strlen($match[0])];
+        return $body === null ? null : [$open[1], $this->joined($body[0]), $body[1]];
     }
 
     /**

@@ -122,81 +122,53 @@ final class ChartTable
             return [$this->table, 'the chart type is not one of ' . implode(', ', self::TYPES)];
         }
 
-        return $this->mergedCell() ?? $this->badShape() ?? $this->badContent();
-    }
-
-    /**
-     * @return array{\MarkupCarve\Carve\Ast\Node, string}|null
-     */
-    private function mergedCell(): ?array
-    {
+        // C2-X-091: the first cell or row that breaks a condition, else the table. A row stands before its cells.
+        $header = array_key_first($this->head);
         foreach ($this->rows as $number => $row) {
+            $reason = $this->badRow($number, $row, $header);
+            if ($reason !== null) {
+                return [$row, $reason];
+            }
             foreach ($this->cells($row) as $column => $cell) {
-                if ($cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
-                    return $this->at($number, $column, $cell, 'is a merged cell');
+                $reason = $this->badCell($number, $column, $cell, $header);
+                if ($reason !== null) {
+                    return [$cell, sprintf('row %d, column %d %s', $number, $column + 1, $reason)];
                 }
             }
         }
-
-        return null;
-    }
-
-    /**
-     * @return array{\MarkupCarve\Carve\Ast\Node, string}|null
-     */
-    private function badShape(): ?array
-    {
-        $rows = array_values($this->head);
-        $header = $rows[0] ?? null;
         if ($header === null) {
             return [$this->table, 'the table has no header row'];
         }
-        if (isset($rows[1])) {
-            return [$rows[1], 'the table has more than one header row'];
-        }
-        $cells = $this->cells($header);
-        if (count($cells) < 2) {
-            return [$header, 'the table has no data column'];
-        }
-        if ($this->chart === 'pie' && isset($cells[2])) {
-            return [$cells[2], 'row ' . array_key_first($this->head) . ', column 3 is a second data column of a pie chart'];
-        }
-        if ($this->body === []) {
-            return [$this->table, 'the table has no data row'];
-        }
-        foreach ($this->body as $number => $row) {
-            if (count($row->children) !== count($cells)) {
-                return [$row, "row {$number} has another number of cells than the header row"];
-            }
-        }
 
-        return null;
+        return $this->body === [] ? [$this->table, 'the table has no data row'] : null;
     }
 
-    /**
-     * @return array{\MarkupCarve\Carve\Ast\Node, string}|null
-     */
-    private function badContent(): ?array
+    private function badRow(int $number, TableRow $row, ?int $header): ?string
     {
-        foreach ($this->rows as $number => $row) {
-            $isHeader = isset($this->head[$number]);
-            if (!$isHeader && !isset($this->body[$number])) {
-                continue;
-            }
-            foreach ($this->cells($row) as $column => $cell) {
-                $reason = match (true) {
-                    // The corner cell names no series.
-                    $isHeader && $column === 0 => null,
-                    $isHeader || $column === 0 => $this->isBlank($this->name($cell)) ? 'has no text for the chart' : null,
-                    default => $this->badValue($cell),
-                };
-                if ($reason !== null) {
-                    return $this->at($number, $column, $cell, $reason);
-                }
-            }
+        if ($number === $header) {
+            return count($this->cells($row)) < 2 ? 'the table has no data column' : null;
+        }
+        if (isset($this->head[$number])) {
+            return 'the table has more than one header row';
         }
 
-        return null;
+        return $header !== null && isset($this->body[$number]) && count($row->children) !== count($this->cells($this->head[$header]))
+            ? "row {$number} has another number of cells than the header row" : null;
+    }
+
+    private function badCell(int $number, int $column, TableCell $cell, ?int $header): ?string
+    {
+        $isHeader = $number === $header;
+
+        return match (true) {
+            $cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1 => 'is a merged cell',
+            $isHeader && $column === 2 && $this->chart === 'pie' => 'is a second data column of a pie chart',
+            $header === null || (!$isHeader && !isset($this->body[$number])) => null,
+            // The corner cell names no series.
+            $isHeader && $column === 0 => null,
+            $isHeader || $column === 0 => $this->isBlank($this->name($cell)) ? 'has no text for the chart' : null,
+            default => $this->badValue($cell),
+        };
     }
 
     private function badValue(TableCell $cell): ?string
@@ -207,14 +179,6 @@ final class ChartTable
         }
 
         return $value !== null && preg_match(self::NUMBER, $value) === 1 ? null : 'is not a plain number';
-    }
-
-    /**
-     * @return array{\MarkupCarve\Carve\Ast\Node, string}
-     */
-    private function at(int $number, int $column, TableCell $cell, string $reason): array
-    {
-        return [$cell, sprintf('row %d, column %d %s', $number, $column + 1, $reason)];
     }
 
     /**
@@ -290,7 +254,7 @@ final class ChartTable
     }
 
     /**
-     * The text of inlines that are text alone, also where `roundtrip` marks it as a snippet use.
+     * The text of inlines that are text alone, also where the span of a snippet use holds it.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */

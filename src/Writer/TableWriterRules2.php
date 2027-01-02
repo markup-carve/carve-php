@@ -294,6 +294,8 @@ trait TableWriterRules2
     /**
      * The rows and comments of a pipe table, one entry per line.
      *
+     * @phpstan-impure
+     *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
@@ -355,9 +357,11 @@ trait TableWriterRules2
                 continue;
             }
             $head = $group instanceof TableHead;
-            foreach ($this->row($item, $path . '/children/' . $at, $head, $rowIndex < $bodyHeaders) as $line) {
-                $lines[] = $line;
-            }
+            $this->covered?->enterRow();
+            $rowLines = $this->row($item, $path . '/children/' . $at, $head, $rowIndex < $bodyHeaders);
+            $placed = $this->covered?->leaveRow($rowLines);
+            $this->movedCells = $this->movedCells || $placed === null;
+            array_push($lines, ...$placed ?? $rowLines);
             $rowIndex++;
         }
     }
@@ -526,7 +530,9 @@ trait TableWriterRules2
             while (isset($marks[$index + $covers])) {
                 $covers++;
             }
-            [$prefix, $fragments] = $this->cell($cell, $at, $head, $bodyHeader, $below, $covers);
+            $written = $this->cell($cell, $at, $head, $bodyHeader, $below, $covers, $index);
+            [$prefix, $fragments] = $written;
+            $this->covered?->write($index, $written[2] ?? []);
             $this->tickedRow = false;
             $text = $fragments[0][0] ?? '';
             // C2-B-171: blanks alone are padding, which a second write would not give again.

@@ -37,13 +37,17 @@ final class AnnotationRangeCheck
 
     /**
      * @param \stdClass $root
-     * @param mixed $sidecar The record, or the decoded JSON internal callers hold.
+     * @param array<string, mixed> $options Under `annotations` the record, or the decoded JSON internal callers hold.
      * @param array<string, \stdClass> $declared
      */
-    public static function check(stdClass $root, mixed $sidecar, array $declared): void
+    public static function check(stdClass $root, array $options, array $declared): void
     {
+        if (!array_key_exists('annotations', $options)) {
+            return;
+        }
+        $sidecar = $options['annotations'];
         if (!$sidecar instanceof AnnotationRanges) {
-            $sidecar = (new AnnotationRangesReader())->fromJson((string)json_encode($sidecar, 0, DeepJson::DEPTH));
+            $sidecar = (new AnnotationRangesReader())->fromJson((string)(new TreeNumbers())->encode($sidecar, 0, DeepJson::DEPTH));
         }
         $ranges = self::checkRanges($root, $sidecar, $declared);
         self::checkBindings($root, $ranges);

@@ -50,6 +50,15 @@ final class ClipboardFinds8718Test extends TestCase
                 'word', '<p style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">1.' . $use . '</span>a</p>' . $block,
                 '. a' . $kept,
             ],
+            'weight with a fraction' => [
+                'google-docs',
+                '<p>x <span style="font-weight:700.0">b</span> <span style="font-weight:+6e2">c</span> '
+                . '<span style="font-weight:400.5">d</span></p>',
+                "x *b* *c* d\n",
+            ],
+            'negative weight' => [
+                'google-docs', '<p>x <span style="font-weight:-700">b</span></p>', "x [b]{style=\"font-weight: -700\"}\n",
+            ],
             'form feed beside a name' => [
                 'google-docs', "<p>x <span style='color:red;\f font-weight\f:bold'>b</span></p>", "x *b*{style=\"color: red\"}\n",
             ],
