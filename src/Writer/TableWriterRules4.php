@@ -44,6 +44,7 @@ trait TableWriterRules4
         $points = [];
         $starts = [];
         $blanks = [];
+        $split = [];
         $last = [0, 0, 0];
         foreach ($wraps as $wrap) {
             $line = $wrap->line;
@@ -66,14 +67,17 @@ trait TableWriterRules4
                 }
                 $starts[$wrap->path] = true;
             } else {
+                $offset = $wrap->offset;
                 if ($target !== null) {
                     $value = $this->w->read->value($target);
                     $blanks[$wrap->path] ??= strspn($value, " \t");
-                    if (!$this->joinsText($cell, $path, $value, $wrap, $blanks[$wrap->path])) {
+                    $offset = $this->splitOffset($cell, $path, $value, $wrap, $blanks[$wrap->path], isset($split[$wrap->path]));
+                    if ($offset === null) {
                         continue;
                     }
                 }
-                $points[] = [$wrap->path, $wrap->offset];
+                $split[$wrap->path] = true;
+                $points[] = [$wrap->path, $offset];
             }
             $lines[] = [$line, $col, $row];
         }
@@ -83,6 +87,19 @@ trait TableWriterRules4
         $this->w->wrapStarts += $starts;
 
         return $lines;
+    }
+
+    /**
+     * The offset at which the text `$value` is split for the wrap, or null where it stays whole. Without its joining space
+     * a text that is not `$split` yet still has to leave the line of a comment before it, and then starts the row.
+     */
+    private function splitOffset(Node $cell, string $path, string $value, LayoutWrap $wrap, int $blank, bool $split): ?int
+    {
+        if ($this->joinsText($cell, $path, $value, $wrap, $blank)) {
+            return $wrap->offset;
+        }
+
+        return $value !== '' && !$split && $this->endsLine($cell, $path, $wrap->path) ? 0 : null;
     }
 
     /**

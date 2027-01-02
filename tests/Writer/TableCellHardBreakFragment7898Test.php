@@ -208,4 +208,25 @@ final class TableCellHardBreakFragment7898Test extends TestCase
             self::assertSame($expected, Carve::write($tree, null, $layout));
         }
     }
+
+    /**
+     * C2-L-006: a text without its joining space still leaves the line of the comment before it. The space that the new row
+     * adds is reported.
+     */
+    public function testATextWithoutItsJoiningSpaceLeavesTheLineOfAComment(): void
+    {
+        foreach (
+            [
+                ["| %% x |\n+ a\\ |\n+ b |\n", '" a"', '"äö b"', "| %% x |\n+ äö b\\ |\n+ b |\n"],
+                ["| a %% hi |\n| ^ |\n+ b |\n+ c |\n", '" b c"', '"xyz"', "| a %% hi |\n| ^ |\n+ xyz |\n+ |\n"],
+                ["| a {% hi %} |\n+ b |\n", '" b"', '"xyz"', "| a {% hi %}xyz |\n+ |\n"],
+            ] as [$source, $from, $to, $expected]
+        ) {
+            $parsed = Carve::parseWithLayout($source);
+            $tree = Carve::decodeTree(str_replace($from, $to, Carve::encodeTree($parsed->tree)));
+            $written = Carve::writeWithDiagnostics($tree, null, $parsed->layout);
+            self::assertSame($expected, $written->source);
+            self::assertSame(str_contains($source, '%%'), $written->diagnostics !== []);
+        }
+    }
 }
