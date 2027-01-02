@@ -25,22 +25,38 @@ final readonly class ImportedFile
     }
 
     /**
-     * @return list<array{\MarkupCarve\Carve\Diagnostics\Diagnostic, array{int, int}|null}> Each loss with its line and
-     *   column in the input.
+     * @return list<array{\MarkupCarve\Carve\Diagnostics\Diagnostic, array{int, int}|null}> Each loss (C2-T-025) with its
+     *   line and column in the input.
      */
     public function losses(): array
     {
         $losses = [];
+        foreach ($this->entries() as $entry) {
+            if ($entry[0]->channel === Channel::RenderLoss) {
+                $losses[] = $entry;
+            }
+        }
+
+        return $losses;
+    }
+
+    /**
+     * @return list<array{\MarkupCarve\Carve\Diagnostics\Diagnostic, array{int, int}|null}> Each entry but the construct
+     *   assessments, with its line and column in the input.
+     */
+    private function entries(): array
+    {
+        $entries = [];
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         foreach ($this->result->diagnostics as $entry) {
             if ($entry->channel === Channel::ImportAssessment) {
                 continue;
             }
             $at = $this->offset($entry);
-            $losses[] = [$entry, $at === null ? null : Command::location($this->input, $at, $position)];
+            $entries[] = [$entry, $at === null ? null : Command::location($this->input, $at, $position)];
         }
 
-        return $losses;
+        return $entries;
     }
 
     /**
@@ -56,7 +72,7 @@ final readonly class ImportedFile
 
     public function writeDiagnostics(ErrorOutput $err): void
     {
-        foreach ($this->losses() as [$entry, $at]) {
+        foreach ($this->entries() as [$entry, $at]) {
             $where = $this->name . ($at === null ? '' : ':' . $at[0] . ':' . $at[1]);
             $err->write($where . ': ' . $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message . "\n");
         }

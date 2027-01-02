@@ -123,6 +123,15 @@ final class ExtensionExportTest extends TestCase
         $this->assertSame("Watch YouTube.\n", (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$otherVersion]]))->output);
     }
 
+    public function testAnExporterThatWritesNoContentLeavesTheNextParagraphAlone(): void
+    {
+        $definition = self::inline()->withExporter(ExportTarget::Markdown, static fn (): string => 'object');
+        $options = Opts::of(['extensions' => [$definition]]);
+        $tree = Carve::parse("P `A`:embed[x]\n\n`B` and *c*", $options);
+
+        $this->assertSame("P `A`object\n\n`B` and **c**\n", (new MarkdownExporter())->export($tree, $options)->output);
+    }
+
     public function testTheMediaEmbedReproductionHasDifferentTargetOutput(): void
     {
         $url = '//www.youtube.com/embed/dQw4w9WgXcQ?wmode=transparent';

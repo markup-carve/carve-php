@@ -119,8 +119,10 @@ final class WordPaste
         $removed = false;
         $kept = [];
         foreach ($parent->children as $child) {
-            if ($child->isComment() && preg_match('/\[if !supportLists\]/i', $child->name) === 1) {
-                $generated = true;
+            $start = $child->isComment() ? stripos($child->name, '[if !supportLists]') : false;
+            if ($start !== false) {
+                // A browser keeps a region that no browser shows as one comment, its end included.
+                $generated = $generated || stripos($child->name, '[endif]', $start) === false;
                 $removed = true;
 
                 continue;
