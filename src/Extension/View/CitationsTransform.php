@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Extension\Apparatus;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use function count;
 use function is_array;
 use function is_string;
@@ -227,7 +228,9 @@ final readonly class CitationsTransform implements ScopedViewTransform, BuildsFa
     {
         $props = $node->props === null ? null : DeepJson::decode($node->props->json, true);
 
-        return new JsonValue((string)json_encode([...is_array($props) ? $props : [], 'refs' => $refs], self::JSON, DeepJson::DEPTH));
+        $cited = [...is_array($props) ? $props : [], 'refs' => $refs];
+
+        return new JsonValue((string)(new TreeNumbers())->encode($cited, self::JSON, DeepJson::DEPTH));
     }
 
     /**

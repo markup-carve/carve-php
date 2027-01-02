@@ -48,7 +48,7 @@ final class TreeMerge
         }
         try {
             $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
-            $tree = $read((string)(new TreeNumbers())->shortest(json_encode($merged, $flags, DeepJson::DEPTH)));
+            $tree = $read((string)(new TreeNumbers())->encode($merged, $flags, DeepJson::DEPTH));
         } catch (CarveTreeError $e) {
             return new MergeResult(null, [new MergeConflict($e->path, ConflictReason::ResultInvalid)]);
         }

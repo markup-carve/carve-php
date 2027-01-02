@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeData;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use function count;
 use function is_string;
 
@@ -121,7 +122,7 @@ final readonly class ViewEdit
     public function withDataString(Attributed $node, string $key, string $value): Attributed
     {
         $items = $node->nodeData()->items ?? [];
-        $items[$key] = new JsonValue(json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $items[$key] = new JsonValue((new TreeNumbers())->text($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return $node->withData(new NodeData($items));
     }

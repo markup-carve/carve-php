@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
+use MarkupCarve\Carve\Generated\CharacterTables;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Inline\Chars;
@@ -113,7 +114,7 @@ final class Slug
             $out .= mb_strtolower($ch, 'UTF-8');
         }
 
-        return $out;
+        return strtr($out, CharacterTables::LOWER);
     }
 
     /**

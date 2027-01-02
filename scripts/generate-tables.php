@@ -17,12 +17,14 @@ require_once $root . '/scripts/ImportTableGenerator.php';
 require_once $root . '/scripts/WriterTableGenerator.php';
 require_once $root . '/scripts/WriterSyntaxGenerator.php';
 require_once $root . '/scripts/LintRuleGenerator.php';
+require_once $root . '/scripts/CharacterTableGenerator.php';
 
 $writerSyntax = new WriterSyntaxGenerator($root . '/spec/data');
 $lintFiles = LintRuleGenerator::generateFiles($root . '/spec/data');
 $files = [
     $target => TableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/UnicodeTables.php' => TableGenerator::generateUnicode($root . '/spec/data'),
+    $root . '/src/Generated/CharacterTables.php' => CharacterTableGenerator::generate(),
     $root . '/src/Generated/ImportTables.php' => ImportTableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/WriterTables.php' => WriterTableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/WriterDelimiters.php' => $writerSyntax->delimiters(),

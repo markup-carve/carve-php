@@ -310,11 +310,11 @@ trait CommandOperations
         }
         // C2-A-217: the bare tree is JCS bytes; carve-js writes the envelope in insertion order.
         $written = $migrated['envelope'] !== null
-            ? (new TreeNumbers())->shortest(json_encode(
+            ? (new TreeNumbers())->encode(
                 $migrated['envelope'],
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
                 DeepJson::DEPTH,
-            ))
+            )
             : TreeEncoder::canonical($migrated['document']);
         self::product($written . "\n", $out);
         foreach ($migrated['diagnostics'] as $diagnostic) {
