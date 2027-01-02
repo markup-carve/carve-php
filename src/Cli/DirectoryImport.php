@@ -317,11 +317,11 @@ final class DirectoryImport
             }
             if ($check->changed) {
                 $mode = fileperms($path) & 0777;
-                $json = (new TreeNumbers())->shortest(json_encode(
+                $json = (new TreeNumbers())->text(
                     $tree,
                     JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
                     DeepJson::DEPTH,
-                ));
+                );
                 $written = Carve::write(Carve::decodeTree($json));
                 if (!chmod($path, $mode | 0200) || file_put_contents($path, $written) === false || !chmod($path, $mode)) {
                     throw new RuntimeException('cannot write converted output');

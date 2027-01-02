@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeNumbers;
 
 /**
  * The data rules (C2-W-103) name node fields by their AST JSON path, as `node.attrs.id` or `node.children.-1.type`.
@@ -131,7 +132,7 @@ final readonly class NodeJson
         }
         if (is_float($value)) {
             // An integral float reads back as the integer its JSON text decodes to.
-            return json_decode((string)json_encode($value));
+            return json_decode((string)(new TreeNumbers())->encode($value));
         }
         if (!is_object($value)) {
             return $value;

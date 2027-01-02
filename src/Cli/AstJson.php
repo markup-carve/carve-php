@@ -38,11 +38,11 @@ final class AstJson
             $tree = $wrapped;
         }
 
-        return (new TreeNumbers())->shortest(json_encode(
+        return (new TreeNumbers())->text(
             $tree,
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
             DeepJson::DEPTH,
-        ));
+        );
     }
 
     /**

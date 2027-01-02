@@ -87,4 +87,12 @@ final class DjotSiteFrontmatter6407Test extends TestCase
             $children,
         );
     }
+
+    public function testALongEnvelopeStaysFrontmatter(): void
+    {
+        $envelope = "--- yaml\n" . str_repeat("key: value\n", 30000) . "---\n";
+        $result = Carve::importDocument($envelope . "\nBody.\n", ...Opts::import(['from' => 'djot']));
+
+        self::assertSame(['frontmatter', 'paragraph'], self::types($result));
+    }
 }

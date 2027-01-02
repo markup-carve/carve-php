@@ -302,12 +302,14 @@ trait TableWriterRules1
         // A table in a cell is written while the rows of the table around it are.
         $outer = $this->spans;
         $outerKeeps = $this->keepsBodyKey;
+        $outerCovered = $this->covered;
         $this->spans = SpanMarks::of($this->w->read, $node, $path);
         try {
             $this->table($node, $path, $prefix, $prewritten);
         } finally {
             $this->spans = $outer;
             $this->keepsBodyKey = $outerKeeps;
+            $this->covered = $outerCovered;
         }
     }
 
@@ -338,7 +340,7 @@ trait TableWriterRules1
         }
         $this->keepsBodyKey = $this->shape->keepsBodyKey($node) && !$this->shape->bodyKeysUnspellable($node);
         $outerTicks = $this->w->text->enterTable();
-        $lines = $this->lines($node, $path);
+        $lines = $this->placedLines($node, $path);
         $openTicks = $this->w->text->leaveTable($outerTicks);
         $written = [];
         foreach ($this->w->alignTables ? self::aligned($lines) : $lines as $line) {
@@ -349,5 +351,33 @@ trait TableWriterRules1
         if (!$openTicks) {
             $this->loseUnreadGroup($node, $path, $attributeLine, $written);
         }
+    }
+
+    /**
+     * The lines of a pipe table with each fragment of a covered row below that row, or in the row of its cell where that
+     * would split a line otherwise (C2-B-169).
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     *
+     * @return array<\MarkupCarve\Carve\Writer\TableLine|string>
+     */
+    private function placedLines(Node $node, string $path): array
+    {
+        $points = $this->w->wrapPoints;
+        $starts = $this->w->wrapStarts;
+        $losses = $this->w->markLosses();
+        $this->covered = new CoveredRows($this->w, $node, $path, $this->spans);
+        $this->movedCells = false;
+        $lines = $this->lines($node, $path);
+        if (!$this->movedCells) {
+            return $lines;
+        }
+        $this->w->wrapPoints = $points;
+        $this->w->wrapStarts = $starts;
+        $this->w->rollBackLosses($losses);
+        $this->covered = new CoveredRows($this->w, $node, $path, $this->spans, true);
+
+        return $this->lines($node, $path);
     }
 }

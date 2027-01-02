@@ -85,13 +85,13 @@ final class TreeMigration
         // The envelope's extension declarations admit the document's `data` (C2-A-013); a vocabulary the migration
         // kept with a loss is no part of the tree.
         unset($read['vocabulary']);
-        $tree = TreeReader::document((new TreeNumbers())->shortest(json_encode($read, $flags, DeepJson::DEPTH)));
+        $tree = TreeReader::document((new TreeNumbers())->text($read, $flags, DeepJson::DEPTH));
 
         return new MigrationResult(
             $tree,
-            (new SidecarReader(new TreeSlots($tree)))->json(json_encode($result['layout'], $flags)),
+            (new SidecarReader(new TreeSlots($tree)))->json((new TreeNumbers())->text($result['layout'], $flags)),
             $result['diagnostics'],
-            $envelope === null ? null : (new TreeNumbers())->shortest(json_encode($envelope, $flags, DeepJson::DEPTH)),
+            $envelope === null ? null : (new TreeNumbers())->text($envelope, $flags, DeepJson::DEPTH),
         );
     }
 
@@ -243,11 +243,11 @@ final class TreeMigration
      */
     private function check(array $tree): void
     {
-        $json = (new TreeNumbers())->shortest(json_encode(
+        $json = (new TreeNumbers())->encode(
             $tree,
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
             DeepJson::DEPTH,
-        ));
+        );
         TreeReader::check($json === false ? '' : $json);
     }
 
@@ -352,8 +352,8 @@ final class TreeMigration
      */
     private function encoded(array $document): string
     {
-        return (new TreeNumbers())->shortest(json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
-            | JSON_UNESCAPED_LINE_TERMINATORS | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH)) ?: '';
+        return (new TreeNumbers())->encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+            | JSON_UNESCAPED_LINE_TERMINATORS | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH) ?: '';
     }
 
     /**

@@ -43,7 +43,8 @@ interface HostServices
     public function writtenText(array $nodes): string;
 
     /**
-     * C2-H-215: whether the node is the element of a snippet copy under `roundtrip`.
+     * C2-H-215: whether the node is the element of a snippet copy under `roundtrip`, or the span that
+     * holds a copy for the language of its definition.
      */
     public function holdsSnippet(Node $node): bool;
 

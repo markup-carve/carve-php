@@ -55,7 +55,7 @@ final class DiffRenderer
      *
      * @var string
      */
-    private const HTML_TAG = '~</?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>~';
+    private const HTML_TAG = '~</?[A-Za-z](?:[^>"\']++|"[^"]*"|\'[^\']*\')*>~';
 
     /**
      * Live attribute names in the after render.

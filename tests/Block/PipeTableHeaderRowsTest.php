@@ -45,4 +45,28 @@ final class PipeTableHeaderRowsTest extends TestCase
             Carve::renderWithDiagnostics("{header-rows=3}\n| a |\n| b |\n")->html,
         );
     }
+
+    /**
+     * C2-B-174, C2-B-185: a cell that a continuation line forms in a head row is a cell of the head, so a mark spans it.
+     */
+    public function testAMarkSpansAFormedHeadCell(): void
+    {
+        $html = Carve::render("|= A |= B |\n|= ^ |= C |\n+ | | D |\n|= x |= y | ^ |\n| 1 | 2 | 3 |\n");
+
+        self::assertStringContainsString(
+            '<tr><th scope="col">C</th><td rowspan="2">D</td></tr>' . "\n"
+            . '    <tr><th scope="col">x</th><th scope="col">y</th></tr>' . "\n  </thead>",
+            $html,
+        );
+    }
+
+    /**
+     * C2-B-176: a formed data cell ends the head above its row.
+     */
+    public function testAFormedDataCellEndsTheHead(): void
+    {
+        $html = Carve::render("|= A |\n|= B |\n+ | D |\n| ^ |= C |\n+ | | E |\n");
+
+        self::assertLessThan(strpos($html, 'C'), strpos($html, '<tbody>'));
+    }
 }

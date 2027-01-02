@@ -82,7 +82,8 @@ final class TypedTableSpans
         $head = 0;
         $above = new HeadRow();
         foreach ($rows as $row) {
-            $above = new HeadRow($row->cells, $head === 0 ? null : $above);
+            $columns = $row->cont === [] ? 0 : intdiv(max(array_map(count(...), $row->cont)), 2);
+            $above = new HeadRow($row->cells, $head === 0 ? null : $above, $columns);
             if (!$above->isHead()) {
                 break;
             }
@@ -149,12 +150,13 @@ final class TypedTableSpans
     private function joinContinuations(TableItem $row, array &$cover, int $rowIndex): void
     {
         $joins = [];
+        $header = null;
         foreach ($row->cont as $line => $fragments) {
             $slots = $row->contSlots[$line] ?? [];
-            $header = $this->continuationHeader($row->cells, $cover);
             for ($at = 0, $count = count($fragments); $at + 1 < $count; $at += 2) {
                 $column = intdiv($at, 2);
                 if (!isset($cover[$column])) {
+                    $header ??= $this->continuationHeader($row->cells, $cover);
                     $cell = new TableCell($slots[$column] ?? $fragments[$at], -1);
                     $cell->row = $rowIndex;
                     $cell->col = $column;

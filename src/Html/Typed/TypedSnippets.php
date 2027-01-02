@@ -305,7 +305,7 @@ final class TypedSnippets
         [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def, $this->retitles(...));
         // At least what admitted() charges: a wrapper per use, its kind and its attributes.
         $this->walkNodes += $count + 1;
-        $wrapper = strlen('paragraph') + $this->cost()->attrsBytes($this->attributes($def));
+        $wrapper = strlen('paragraph') + $this->wrapperBytes($def);
         $this->walkCost += Expander::NODE_COST * ($count + 1) + $bytes + $wrapper;
         if ($this->walkNodes > Expander::NODES || $this->walkCost > $this->inline->spans->derivedRemaining) {
             throw new UnsupportedNode();
@@ -576,7 +576,7 @@ final class TypedSnippets
         try {
             $single = $this->single($def);
             if ($carriers === null || $n === null) {
-                return $def->attrs === null ? $this->inline->inlines($def->children, true) : $this->wrapped($use, $def);
+                return $this->isBare($def) ? $this->inline->inlines($def->children, true) : $this->wrapped($use, $def);
             }
             $html = $single === null ? $this->wrapped($use, $def) : $this->inline->inlines([$single], true);
             // A holder the profile degrades is written as its text, without the carriers.
@@ -599,7 +599,7 @@ final class TypedSnippets
      */
     private function wrapped(SnippetUse $use, SnippetDefinition $def): string
     {
-        $span = new Span($def->children, attrs: $this->attributes($def), pos: $use->pos);
+        $span = new Span($def->children, attrs: $this->attributes($def), pos: $use->pos, dir: $def->dir, lang: $def->lang);
         $this->inline->log->standIn($span, $use);
 
         return $this->inline->inlines([$span], true);
@@ -610,7 +610,7 @@ final class TypedSnippets
      */
     private function single(SnippetDefinition $def): ?InlineContent
     {
-        if (!$this->r->o->roundtrip || $def->attrs !== null || count($def->children) !== 1) {
+        if (!$this->r->o->roundtrip || !$this->isBare($def) || count($def->children) !== 1) {
             return null;
         }
         $only = $def->children[0];
@@ -662,7 +662,7 @@ final class TypedSnippets
         if ($def === null) {
             return $this->paragraphs[spl_object_id($use)] = new Paragraph([new Text(Syntax::spelling($use->name))], pos: $use->pos);
         }
-        $paragraph = new Paragraph($def->children, attrs: $this->attributes($def), pos: $use->pos);
+        $paragraph = new Paragraph($def->children, attrs: $this->attributes($def), pos: $use->pos, dir: $def->dir, lang: $def->lang);
         $this->inline->log->standIn($paragraph, $use);
         $this->copyOf[spl_object_id($paragraph)] = $def;
         $this->useOf[spl_object_id($paragraph)] = $use;
@@ -747,9 +747,9 @@ final class TypedSnippets
         [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def, $this->retitles(...));
         // C2-H-214: a block use, or a definition with attributes, wraps its copy; each use pays for its own wrapper.
         $inline = $use->mode !== SnippetMode::Block;
-        if (!$inline || $def->attrs !== null || ($this->r->o->roundtrip && $this->single($def) === null)) {
+        if (!$inline || !$this->isBare($def) || ($this->r->o->roundtrip && $this->single($def) === null)) {
             $count++;
-            $bytes += strlen($inline ? 'span' : 'paragraph') + $this->cost()->attrsBytes($this->attributes($def));
+            $bytes += strlen($inline ? 'span' : 'paragraph') + $this->wrapperBytes($def);
         }
         $this->nodes += $count;
         if ($this->nodes > Expander::NODES) {
@@ -769,6 +769,19 @@ final class TypedSnippets
     private function cost(): TypedSnippetCost
     {
         return $this->cost ??= new TypedSnippetCost($this->inline->plain);
+    }
+
+    /**
+     * Whether the definition has nothing for the wrapper of a copy to carry (C2-H-214).
+     */
+    private function isBare(SnippetDefinition $def): bool
+    {
+        return $def->attrs === null && $def->lang === null && $def->dir === null;
+    }
+
+    private function wrapperBytes(SnippetDefinition $def): int
+    {
+        return $this->cost()->attrsBytes($this->attributes($def)) + strlen($def->lang ?? '') + strlen($def->dir->value ?? '');
     }
 
     private function attributes(SnippetDefinition $def): ?Attributes

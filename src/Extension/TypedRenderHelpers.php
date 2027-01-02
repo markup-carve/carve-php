@@ -143,7 +143,9 @@ final class TypedRenderHelpers implements HostServices
 
     public function holdsSnippet(TypedNode $node): bool
     {
-        return isset($this->map->engineNode($node)->layout['snippetCarrier']);
+        $layout = $this->map->engineNode($node)->layout;
+
+        return isset($layout['snippetCarrier']) || isset($layout['snippetWrapper']);
     }
 
     public function reportCoreOutput(string $name, TypedNode $at, string $message): void

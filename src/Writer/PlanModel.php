@@ -274,7 +274,7 @@ final class PlanModel
             $value = $read->value($node);
             if (
                 !$node instanceof ReadonlyText
-                || preg_match('/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/D', $value) !== 1
+                || preg_match('/^[A-Za-z0-9]++(?: [A-Za-z0-9]++)*+$/D', $value) !== 1
                 || substr_compare($content, $value, $offset, strlen($value)) !== 0
             ) {
                 return false;

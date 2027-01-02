@@ -40,6 +40,8 @@ final class MarkdownNoteLabels8894Test extends TestCase
                 "x[^p q]\n\n[^a]: one\n\n[^A]: two\n\n[^p q]: see[^A]\n",
                 "x[^note_1]\n\n[^note_2]: one\n[^A]: two\n[^note_1]: see[^A]\n",
             ],
+            // C2-I-127: a pair of Unicode 17, which the mbstring of PHP 8.4 does not know.
+            'labels that differ in the case of a new letter' => ["[^\u{A7CE}]: x\n\n[^\u{A7CF}]: y\n", "[^\u{A7CE}]: x\n[^note_1]: y\n"],
             'labels that fold to two letters' => [
                 "x[^ss] y[^ß]\n\n[^ß]: one\n\n[^ss]: two\n", "x[^ss] y[^note_1]\n\n[^note_1]: one\n[^ss]: two\n",
             ],

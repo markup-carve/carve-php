@@ -53,14 +53,14 @@ Conflicts return 1 and report the reason and tree path. With `--markers`, the fi
 
 - [Carve documentation](https://markup-carve.github.io/carve/)
 - [Carve playground](https://markup-carve.github.io/carve/playground)
-- [PHP library guide](docs/README.md)
-- [API reference](docs/api.md)
-- [Library options](docs/options.md)
-- [Command line guide](docs/cli.md)
-- [Standard extensions](docs/extensions.md)
-- [ProseMirror / Tiptap bridge](docs/prosemirror.md)
-- [Migration guide to the typed API](docs/migration.md), [0.1 to 0.2 migration guide](docs/migration-0.1.md)
-- [Development and verification](docs/development.md)
+- [PHP library guide](https://github.com/markup-carve/carve-php/blob/main/docs/README.md)
+- [API reference](https://github.com/markup-carve/carve-php/blob/main/docs/api.md)
+- [Library options](https://github.com/markup-carve/carve-php/blob/main/docs/options.md)
+- [Command line guide](https://github.com/markup-carve/carve-php/blob/main/docs/cli.md)
+- [Standard extensions](https://github.com/markup-carve/carve-php/blob/main/docs/extensions.md)
+- [ProseMirror / Tiptap bridge](https://github.com/markup-carve/carve-php/blob/main/docs/prosemirror.md)
+- [Migration guide to the typed API](https://github.com/markup-carve/carve-php/blob/main/docs/migration.md), [0.1 to 0.2 migration guide](https://github.com/markup-carve/carve-php/blob/main/docs/migration-0.1.md)
+- [Development and verification](https://github.com/markup-carve/carve-php/blob/main/docs/development.md)
 
 ### Typed lint rule settings
 
