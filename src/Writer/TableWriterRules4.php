@@ -18,20 +18,21 @@ trait TableWriterRules4
     use BareFenceRuns;
 
     /**
-     * C2-L-020: the wraps of a cell, as split points of its text nodes; returns the continuation line and the covered
-     * column of each.
+     * C2-L-020: the wraps of a cell, as split points of its text nodes; returns the continuation line, the covered
+     * column and the row below the cell's own of each.
      *
-     * C2-L-006: a wrap on a later row of a spanning cell, past the row's continuation rows, in a column the cell does
-     * not cover or not behind the wrap before it contradicts the record, and the cell then keeps no wrap (C2-L-035).
+     * C2-L-006: a wrap past the continuation rows of its row, in a place the cell does not cover or not behind the wrap before
+     * it contradicts the record, and the cell then keeps no wrap (C2-L-035).
      *
      * @param string $path
      * @param int $below
      * @param \MarkupCarve\Carve\Ast\Node $cell
      * @param int $covers
+     * @param int $column
      *
-     * @return array<array{0: int, 1: int}>
+     * @return array<array{0: int, 1: int, 2: int}>
      */
-    private function registerWraps(string $path, int $below, Node $cell, int $covers): array
+    private function registerWraps(string $path, int $below, Node $cell, int $covers, int $column): array
     {
         $wraps = $this->w->entry($path)?->wraps;
         if ($wraps === null) {
@@ -42,10 +43,12 @@ trait TableWriterRules4
         $starts = [];
         foreach ($wraps as $wrap) {
             $line = $wrap->line;
+            $row = $wrap->row ?? 0;
             $col = $wrap->col ?? 0;
+            [$lastLine, $lastCol, $lastRow] = end($lines) ?: [0, 0, 0];
             if (
-                ($wrap->row ?? 0) !== 0 || $col < 0 || $col >= $covers || $line < 1 || $line > $below
-                || [$line, $col] <= (end($lines) ?: [0, 0])
+                $col < 0 || $col >= $covers || $line < 1 || [$line, $row, $col] <= [$lastLine, $lastRow, $lastCol]
+                || !($row === 0 ? $line <= $below : $this->covered?->holds($row, $line, $column, $col))
             ) {
                 return [];
             }
@@ -60,7 +63,7 @@ trait TableWriterRules4
             } else {
                 $points[] = [$wrap->path, $wrap->offset];
             }
-            $lines[] = [$line, $col];
+            $lines[] = [$line, $col, $row];
         }
         foreach ($points as [$at, $offset]) {
             $this->w->wrapPoints[$at][] = $offset;
@@ -130,16 +133,17 @@ trait TableWriterRules4
      */
     private static function aligned(array $lines): array
     {
+        $clusters = new TextClusters();
         $widths = [];
         foreach ($lines as $line) {
             foreach ($line instanceof TableLine ? $line->segments : [] as $at => $segment) {
-                $widths[$at] = max($widths[$at] ?? 0, Width::of($segment));
+                $widths[$at] = max($widths[$at] ?? 0, Width::of($segment, $clusters));
             }
         }
 
         foreach ($lines as $l => $line) {
             if ($line instanceof TableLine) {
-                $lines[$l] = $line->padded($widths);
+                $lines[$l] = $line->padded($widths, $clusters);
             }
         }
 

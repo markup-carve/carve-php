@@ -25,43 +25,49 @@ final readonly class CellLines
     }
 
     /**
-     * The fragments of a cell by continuation line and covered column.
+     * The fragments of a cell in its own row by continuation line and covered column, and those below the rows it spans.
      *
      * @param string $content The content with a line feed at each break and each recorded wrap.
-     * @param array<array{0: int, 1: int}> $places The continuation line and the covered column of each recorded wrap.
+     * @param array<array{0: int, 1: int, 2: int}> $places The continuation line, the covered column and the row of each
+     *   recorded wrap.
      * @param \MarkupCarve\Carve\Ast\Node|null $block
      * @param string $path The path of `$block`.
      *
-     * @return array<int, array<int, string>>
+     * @return array{array<int, array<int, string>>, list<array{int, int, int, string}>}
      */
     public function fragments(string $content, array $places, ?Node $block, string $path): array
     {
         $nodes = $this->read->childList($block);
         $parts = explode("\n", $this->withoutFinalBreak($content, $nodes));
         if ($places === [] || count($places) !== count($parts) - 1) {
-            return array_chunk($this->keepsRows(count($parts) - 1, $places, $nodes, $path) ? $parts : $this->broken($parts), 1);
+            return [array_chunk($this->keepsRows(count($parts) - 1, $places, $nodes, $path) ? $parts : $this->broken($parts), 1), []];
         }
-        // C2-B-184: the fragments join column by column, so the content holds them by covered column, then line.
-        usort($places, static fn (array $x, array $y): int => [$x[1], $x[0]] <=> [$y[1], $y[0]]);
+        // C2-B-184: the fragments join row by row and column by column, so the content holds them by row, covered column, then line.
+        usort($places, static fn (array $x, array $y): int => [$x[2], $x[1], $x[0]] <=> [$y[2], $y[1], $y[0]]);
         $fragments = [0 => [$parts[0]]];
-        foreach ($places as $at => [$line, $col]) {
-            $fragments[$line][$col] = $parts[$at + 1];
+        $covered = [];
+        foreach ($places as $at => [$line, $col, $row]) {
+            if ($row === 0) {
+                $fragments[$line][$col] = $parts[$at + 1];
+            } else {
+                $covered[] = [$row, $line, $col, $parts[$at + 1]];
+            }
         }
 
-        return $fragments;
+        return [$fragments, $covered];
     }
 
     /**
      * Whether an edit only added hard breaks to a cell whose recorded rows end its line comments (C2-W-059).
      *
      * @param int $below The rows below the first that the content is written on.
-     * @param array<array{0: int, 1: int}> $places
+     * @param array<array{0: int, 1: int, 2: int}> $places
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path The path of the block that holds `$nodes`.
      */
     private function keepsRows(int $below, array $places, array $nodes, string $path): bool
     {
-        if ($places === [] || array_filter(array_column($places, 1)) !== []) {
+        if ($places === [] || array_filter([...array_column($places, 1), ...array_column($places, 2)]) !== []) {
             return false;
         }
         foreach ($nodes as $node) {

@@ -281,7 +281,7 @@ final class JoinedRows
             return '';
         }
 
-        return count($items) === 1 && $node instanceof Text && preg_match('/^[a-z\d]+(?: [a-z\d]+)*$/iD', $node->value) === 1
+        return count($items) === 1 && $node instanceof Text && preg_match('/^[a-z\d]++(?: [a-z\d]++)*+$/iD', $node->value) === 1
             ? $node->value : null;
     }
 

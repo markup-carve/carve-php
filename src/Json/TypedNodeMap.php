@@ -37,7 +37,7 @@ final class TypedNodeMap
      *
      * @var array<string>
      */
-    private const CARRIED = ['snippetCarrier', 'snippetMark'];
+    private const CARRIED = ['snippetCarrier', 'snippetMark', 'snippetWrapper'];
 
     /**
      * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Node>

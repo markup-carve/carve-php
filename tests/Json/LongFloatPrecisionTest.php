@@ -137,4 +137,14 @@ final class LongFloatPrecisionTest extends TestCase
             Carve::encodeTree(Carve::applyReversibleTreePatch($ours, $patch, PatchDirection::Inverse)),
         ];
     }
+
+    /**
+     * A precision below 17 rounds the value, which no later step can restore.
+     */
+    public function testALowPrecisionRoundsNothing(): void
+    {
+        $this->assertSame($this->under('-1', self::written(...)), $this->under('2', self::written(...)));
+        $this->assertSame('2', ini_get('serialize_precision'));
+        $this->assertSame($this->under('-1', self::derived(...)), $this->under('2', self::derived(...)));
+    }
 }

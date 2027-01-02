@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Html\Typed\TypedViewOrigin;
 use MarkupCarve\Carve\Html\Typed\TypedViewOverlay;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Json\TypedSources;
 use WeakMap;
 
@@ -392,7 +393,7 @@ final class ReadonlyInput
         if (!is_object($value)) {
             if (is_float($value) && !$this->readBack) {
                 // An integral float reads back as the integer its JSON text decodes to.
-                return json_decode((string)json_encode($value));
+                return json_decode((string)(new TreeNumbers())->encode($value));
             }
 
             return is_array($value) ? $this->list($value) : $value;

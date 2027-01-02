@@ -364,11 +364,11 @@ final class TreeReader
      */
     private function documentViaJson(array &$tree, array $options): Document
     {
-        $json = (new TreeNumbers())->shortest(json_encode(
+        $json = (new TreeNumbers())->text(
             $tree,
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
             DeepJson::DEPTH,
-        ));
+        );
         $tree = [];
 
         return self::document($json, $options);
@@ -459,11 +459,11 @@ final class TreeReader
                 $plain = false;
             }
         });
-        $json = $plain ? (new TreeNumbers())->shortest(json_encode(
+        $json = $plain ? (new TreeNumbers())->encode(
             $encoded,
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
             DeepJson::DEPTH,
-        )) : false;
+        ) : false;
         unset($encoded);
         self::check($json === false ? TreeEncoder::json($tree, null) : $json, $options, $before === null ? null : new TreeDepth($before));
     }
@@ -499,9 +499,7 @@ final class TreeReader
         if (!$expanded->retained()) {
             throw new CarveTreeError('', TreeErrorReason::TooDeep, 'depth');
         }
-        if (array_key_exists('annotations', $options)) {
-            AnnotationRangeCheck::check($root, $options['annotations'], $declared);
-        }
+        AnnotationRangeCheck::check($root, $options, $declared);
         if ($envelope) {
             self::liftDeclarations($root, $envelope);
         }

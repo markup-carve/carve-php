@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\SourcePatch;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Json\TreeNumbers;
 
 /**
  * Host node ids (C2-A-224, C2-A-227) on encoded trees: dropped for comparison, and carried from a snapshot to a reparse
@@ -66,7 +67,7 @@ final class TreeIdentity
     {
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
 
-        return (string)json_encode($this->stripped($this->drop($node)), $flags, DeepJson::DEPTH);
+        return (string)(new TreeNumbers())->encode($this->stripped($this->drop($node)), $flags, DeepJson::DEPTH);
     }
 
     /**

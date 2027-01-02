@@ -61,12 +61,42 @@ final class TreeNumbers
     }
 
     /**
-     * The result of `json_encode()` with floats that `check()` takes. Under a `serialize_precision` of 17 PHP writes more
-     * digits than read back, and `ini_set()` may be disabled.
-     *
-     * @phpstan-return ($json is string ? string : string|false)
+     * `json_encode()` with each float in its shortest spelling, apart from the host's `serialize_precision`.
      */
-    public function shortest(string|false $json): string|false
+    public function encode(mixed $value, int $flags = 0, int $depth = 512): string|false
+    {
+        $host = ini_get('serialize_precision');
+        // An `ini_set()` that the host disabled does not exist. A precision below 17 then still rounds.
+        if ($host === false || $host === '-1' || !function_exists('ini_set') || ini_set('serialize_precision', '-1') === false) {
+            return $this->shortest(json_encode($value, $flags, max(1, $depth)));
+        }
+        try {
+            return json_encode($value, $flags, max(1, $depth));
+        } finally {
+            ini_set('serialize_precision', $host);
+        }
+    }
+
+    /**
+     * `encode()` for a value that has to encode.
+     *
+     * @template T
+     *
+     * @param object|array<T>|string|float|int|bool|null $value
+     * @param int $flags
+     * @param int $depth
+     *
+     * @return string
+     */
+    public function text(object|array|string|float|int|bool|null $value, int $flags = 0, int $depth = 512): string
+    {
+        return (string)$this->encode($value, $flags | JSON_THROW_ON_ERROR, $depth);
+    }
+
+    /**
+     * JSON text whose floats `check()` takes. Under a `serialize_precision` of 17 PHP writes more digits than read back.
+     */
+    private function shortest(string|false $json): string|false
     {
         if ($json === false || ini_get('serialize_precision') === '-1') {
             return $json;
