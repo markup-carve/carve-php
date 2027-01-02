@@ -59,6 +59,14 @@ final class PassesThatCountNotTest extends TestCase
         self::assertSame(1, substr_count($html, '<img '));
     }
 
+    public function testPercentSignsInManyCodeSpansUseUpNoReads(): void
+    {
+        $source = str_repeat("^[![a %% ]\nx %% [^\n![b %% [[]](u)\n", 35)
+            . '^[![' . str_repeat("x %%\n` %%`\n", 10) . str_repeat('a', 2200) . ']';
+
+        self::assertSame(35, substr_count(Carve::render($source), '<img '));
+    }
+
     public function testManyHiddenPercentSignsAreNotEachReadForOnTheirOwn(): void
     {
         $seconds = static function (int $count): float {
