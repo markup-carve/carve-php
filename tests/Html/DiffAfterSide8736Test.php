@@ -94,6 +94,14 @@ final class DiffAfterSide8736Test extends TestCase
         $this->assertAfterSide($source . "\n\nedit me", $source . "\n\nedit n me");
     }
 
+    public function testADefinitionThatAnIncludeAddsToAContainerIsMarked(): void
+    {
+        $options = new Options(roundtrip: true);
+        $html = Carve::renderDiff($this->parse("> x\n"), $this->parse("> x\n>\n> {{ snippet.crv }}\n"), $options);
+
+        self::assertStringContainsString("<ins class=\"carve-diff\">\n  <template data-carve-snippets", $html);
+    }
+
     private function assertAfterSide(string $before, string $after): void
     {
         foreach ([false, true] as $roundtrip) {

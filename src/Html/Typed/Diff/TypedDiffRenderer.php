@@ -135,7 +135,7 @@ final class TypedDiffRenderer
             $this->oldTitleIds();
             $this->notes = $this->diffNotes();
             $snippets = $this->nextHtml->o->roundtrip ? new IncludedSnippets($this->next, $this->nextHtml) : null;
-            $this->runs = new DefinitionRuns($this->next, $snippets);
+            $this->runs = new DefinitionRuns($this->next, $snippets, $this->keys);
             $html = $this->documentSteps($this->old->children, $this->next->children);
             $notes = $this->notes->behind();
             if ($notes !== '') {

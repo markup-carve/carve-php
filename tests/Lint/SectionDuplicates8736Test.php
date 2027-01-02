@@ -105,6 +105,17 @@ final class SectionDuplicates8736Test extends TestCase
             $codes = array_map(static fn (Diagnostic $entry): string => $entry->code->value, Carve::lint($source, $options));
             self::assertSame(['include-unreadable'], $codes, $source);
         }
+        $twice = Carve::lint("{{ f.crv }}\n\nx\n\n{{ f.crv }}\n", $options);
+        self::assertSame(0, $twice[0]->includedBy[0]->range->startOffset ?? null);
+    }
+
+    public function testTheSectionOfAnotherFileWithTheSameTextDoesNotCount(): void
+    {
+        $text = "= T\n\npara\n\n= Bad\n\n```js\ncode";
+        $includes = new Includes(static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse($text, $request->path));
+        $found = Carve::lint("{{ a.crv #T }}\n\n{{ b.crv #Bad }}\n", new Options(includes: $includes));
+
+        self::assertSame(['b.crv'], array_map(static fn (Diagnostic $entry): ?string => $entry->file, $found));
     }
 
     public function testTheRangeOfAFootnoteBehindAttributeLinesIsItsMarker(): void

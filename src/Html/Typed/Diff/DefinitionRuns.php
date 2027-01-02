@@ -48,8 +48,9 @@ final class DefinitionRuns
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param \MarkupCarve\Carve\Html\Typed\IncludedSnippets|null $snippets Null where no template is written.
+     * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffNodeKeys $keys
      */
-    public function __construct(Document $doc, private readonly ?IncludedSnippets $snippets)
+    public function __construct(Document $doc, private readonly ?IncludedSnippets $snippets, private readonly DiffNodeKeys $keys)
     {
         foreach ($doc->children as $block) {
             if ($block instanceof IncludeNode) {
@@ -92,8 +93,16 @@ final class DefinitionRuns
         foreach ($steps as $step) {
             yield $step;
 
-            foreach ($this->below($step->next) as $definition) {
-                yield new DiffStep($step->old === null ? DiffStepKind::New : DiffStepKind::Same, next: $definition);
+            $next = $this->below($step->next);
+            $known = [];
+            foreach ($next === [] ? [] : $this->below($step->old) as $definition) {
+                $known[$this->keys->identity($definition)] = true;
+            }
+            foreach ($next as $definition) {
+                yield new DiffStep(
+                    isset($known[$this->keys->identity($definition)]) ? DiffStepKind::Same : DiffStepKind::New,
+                    next: $definition,
+                );
             }
         }
     }

@@ -46,8 +46,9 @@ final class Includes
     private array $out = [];
 
     /**
-     * @var list<array{0: string, 1: string, 2: array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null}}>
-     *   The children path, the file text and the linted part of each expanded Carve include.
+     * The children path, the file text, the linted part and the file id of each expanded Carve include.
+     *
+     * @var list<array{string, string, array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null}, string}>
      */
     private array $parts = [];
 
@@ -338,7 +339,7 @@ final class Includes
             return;
         }
         $part = $this->part($node, $options, $text);
-        $this->parts[] = [$path . '/children/', $text, $part];
+        $this->parts[] = [$path . '/children/', $text, $part, $file];
         $entries = Linter::lintSource($part[0], $this->options, $parse);
         if (isset($node['section'])) {
             array_push($entries, ...$this->duplicates($parse->diagnostics ?? []));
@@ -405,7 +406,7 @@ final class Includes
                 $at = $seen[$key] ?? null;
                 if ($at !== null) {
                     // One include may leave the block out that another one holds.
-                    $out[$at] = $out[$at]->path === null ? $entry : $out[$at];
+                    $out[$at] = $out[$at]->path === null && $entry->path !== null ? $entry : $out[$at];
 
                     continue;
                 }
@@ -449,8 +450,8 @@ final class Includes
     private function inSomePart(string $file, int $start): bool
     {
         $known = false;
-        foreach ($this->parts as [, $text, $part]) {
-            if ($text !== ($this->texts[$file] ?? null)) {
+        foreach ($this->parts as [, $text, $part, $id]) {
+            if ($id !== $file) {
                 continue;
             }
             if ($this->inPart($start, $text, $part)) {
