@@ -27,6 +27,8 @@ final class OutputFile
      */
     private array $withoutProduct = [];
 
+    private bool $isInput = false;
+
     private int $current = 0;
 
     private readonly WriteTarget $target;
@@ -44,6 +46,7 @@ final class OutputFile
         foreach (array_values($inputs) as $index => $input) {
             if ($input->isFileOf($file, $in)) {
                 $this->withoutProduct[$index] = true;
+                $this->isInput = true;
             }
         }
     }
@@ -69,6 +72,33 @@ final class OutputFile
             throw $this->unwritable();
         }
         unset($this->withoutProduct[$this->current]);
+    }
+
+    /**
+     * This output where an include of the command may have read the file it replaces. An input may be replaced also where
+     * it is included.
+     */
+    public function overAnInclude(string $command): ?self
+    {
+        return $command !== 'fmt' && !$this->isInput && is_file($this->path) ? $this : null;
+    }
+
+    /**
+     * Drops every product where this output is one of the files.
+     *
+     * @param array<string> $included The files that the includes of an input read.
+     *
+     * @throws \MarkupCarve\Carve\Cli\UsageError
+     */
+    public function refuse(array $included): void
+    {
+        try {
+            (new ReportPaths())->checkIncluded(['output' => $this->path], $included);
+        } catch (UsageError $e) {
+            $this->products = null;
+
+            throw $e;
+        }
     }
 
     /**

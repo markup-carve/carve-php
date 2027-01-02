@@ -192,13 +192,13 @@ final class OutputFileKeptTest extends TestCase
         self::assertStringContainsString('out', (string)file_get_contents($this->dir . '/out'));
     }
 
-    public function testAnIncludedFileMayBeTheOutput(): void
+    public function testAnIncludedFileIsNotTheOutput(): void
     {
         file_put_contents($this->dir . '/out', "old\n");
         file_put_contents($this->dir . '/main.crv', "{{ out }}\n");
 
-        self::assertSame(0, $this->carve(['flatten', 'good.crv', 'main.crv']));
-        self::assertSame("good\nold\n", file_get_contents($this->dir . '/out'));
+        self::assertSame(2, $this->carve(['flatten', 'good.crv', 'main.crv']));
+        self::assertSame("old\n", file_get_contents($this->dir . '/out'));
     }
 
     public function testLargeProductsDoNotFillTheMemory(): void
