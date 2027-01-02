@@ -38,4 +38,19 @@ final class LintParagraphLinearityTest extends TestCase
             array_intersect_key($found[0]->jsonSerialize(), ['code' => true, 'path' => true]),
         );
     }
+
+    /**
+     * A delimiter without a partner looks for one among all the others.
+     */
+    public function testUnclosedDelimitersStayLinear(): void
+    {
+        $lines = static fn (int $count): string => '{*Stock' . str_repeat("\\\n*item", $count) . "*}\n";
+        $excess = Linearity::excess(
+            static fn () => Carve::lint($lines(100)),
+            static fn () => Carve::lint($lines(800)),
+            8,
+        );
+
+        self::assertLessThanOrEqual(Linearity::LIMIT, $excess);
+    }
 }
