@@ -53,24 +53,41 @@ final class DiffTableReader
     }
 
     /**
-     * @return array{list<\MarkupCarve\Carve\Html\Typed\Diff\DiffTableGroup>, int}|null The groups and the start of the
-     *   closing tag of the table.
+     * Null where the parts are not those of the tree, as with HTML of a host that holds table tags.
+     *
+     * @param list<array{string, list<int>}> $expected The element of each written group and the cells of each of its rows.
      */
-    public function read(): ?array
+    public function read(array $expected): ?DiffTable
     {
-        if (!str_starts_with($this->html, '<table')) {
+        if (!$this->readTags() || count($this->groups) !== count($expected)) {
             return null;
         }
-        $from = DiffTable::caption($this->html)[1] ?? (int)strpos($this->html, '>') + 1;
-        $tag = '~<(/?)(table|thead|tbody|tfoot|tr|td|th)(?=[\s/>])[^>]*>~i';
-        preg_match_all($tag, $this->html, $tags, PREG_OFFSET_CAPTURE | PREG_SET_ORDER, $from);
-        foreach ($tags as [[$source, $start], [$slash], [$name]]) {
-            if (!$this->tag(strtolower($name), $slash !== '', $start, $start + strlen($source))) {
+        foreach ($this->groups as $at => $group) {
+            [$name, $counts] = $expected[$at];
+            $cells = array_map(static fn (DiffTableRow $row): int => count($row->cells), $group->rows);
+            if ($group->name !== $name || $cells !== $counts) {
                 return null;
             }
         }
 
-        return $this->end < 0 ? null : [$this->groups, $this->end];
+        return new DiffTable($this->html, $this->groups, $this->end);
+    }
+
+    private function readTags(): bool
+    {
+        if (!str_starts_with($this->html, '<table')) {
+            return false;
+        }
+        $from = (new DiffCaptionHtml($this->html, true))->end() ?? (int)strpos($this->html, '>') + 1;
+        $tag = '~<(/?)(table|thead|tbody|tfoot|tr|td|th)(?=[\s/>])[^>]*>~i';
+        preg_match_all($tag, $this->html, $tags, PREG_OFFSET_CAPTURE | PREG_SET_ORDER, $from);
+        foreach ($tags as [[$source, $start], [$slash], [$name]]) {
+            if (!$this->tag(strtolower($name), $slash !== '', $start, $start + strlen($source))) {
+                return false;
+            }
+        }
+
+        return $this->end >= 0;
     }
 
     /**

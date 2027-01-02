@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffCaptionHtml;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffTable;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffTableGroup;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffTableReader;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffTableRow;
 
 /**
@@ -45,27 +47,25 @@ trait DiffRendererBlocks
         $a = $old['caption']['children'] ?? null;
         $b = $next['caption']['children'] ?? null;
         $table = $next['type'] === NodeType::Table->value;
-        $found = $a === null || $b === null ? null : DiffTable::captionIn($html, $table);
-        if ($a === null || $b === null || $found === null) {
+        $caption = new DiffCaptionHtml($html, $table);
+        $content = $caption->content();
+        if ($a === null || $b === null || $content === null) {
             return $html;
         }
-        [$start, $end] = $found;
         $whole = new DiffWholeItem($this->markup);
         [$a, $b] = [$whole->shown($a), $whole->shown($b)];
         [$left, $right] = [$whole->captionText($a), $whole->captionText($b)];
-        $isSame = fn (string $was): bool => DiffTable::sameCaption($this->markup->inert($was), $this->markup->inert($html), $table);
+        $shown = $this->markup->inert($content);
+        $isSame = fn (string $was): bool => (new DiffCaptionHtml($this->markup->inert($was), $table))->content() === $shown;
         if (self::equal($a, $b) && ($isSame($before) || $isSame($this->fragment($old, false, true)))) {
             return $html;
         }
         if ($left !== null && $right !== null) {
-            $content = $this->inlineSteps($left, $right);
-        } else {
-            [$from, $to] = DiffTable::captionIn($before, $table) ?? [0, 0];
-            $content = $this->markup->mark('old', substr($before, $from, $to - $from))
-                . $this->markup->mark('new', substr($html, $start, $end - $start));
+            return $caption->with($this->inlineSteps($left, $right));
         }
+        $removed = (new DiffCaptionHtml($before, $table))->content() ?? '';
 
-        return substr($html, 0, $start) . $content . substr($html, $end);
+        return $caption->with($this->markup->mark('old', $removed) . $this->markup->mark('new', $content));
     }
 
     /**
@@ -458,7 +458,7 @@ trait DiffRendererBlocks
             $expected[] = [self::GROUP_ELEMENTS[$group['type']], $cells];
         }
 
-        return DiffTable::of($html, $expected);
+        return (new DiffTableReader($html))->read($expected);
     }
 
     /**

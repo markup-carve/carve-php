@@ -394,7 +394,7 @@ final readonly class DiffStructures
             $expected[] = [self::GROUPS[$group::class], $cells];
         }
 
-        return DiffTable::of($html, $expected);
+        return (new DiffTableReader($html))->read($expected);
     }
 
     /**
