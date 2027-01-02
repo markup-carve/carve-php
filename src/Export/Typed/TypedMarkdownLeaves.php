@@ -240,9 +240,20 @@ final class TypedMarkdownLeaves implements TypedXrefText
         return '[' . $this->linkText(MarkdownSyntax::escapeText($label)) . '](' . MarkdownSyntax::destinationText($allowed) . ')';
     }
 
+    /**
+     * A math reader decodes no reference, so the value stays as it is. An empty TeX group writes nothing: it keeps
+     * a `<` from opening a tag, and the start of a line from opening a block.
+     */
+    private function mathText(string $value): string
+    {
+        $openers = '/\n[ \t]*(?=>|(?:[*+-]|#{1,6}|1[.)])[ \t\n]|[=-]+[ \t]*\n|[*_-]{3}|```|~~~)/';
+
+        return (string)preg_replace(['/<(?=[A-Za-z!?\/])/', $openers], ['<{}', '$0{}'], MarkdownSyntax::clean($value));
+    }
+
     public function math(Math $node): string
     {
-        $value = MarkdownSyntax::escapeHtml($node->value);
+        $value = $this->mathText($node->value);
         $number = $node->display && $node->number !== null
             ? ' ' . MarkdownSyntax::escapeText($node->numberPrefix ?? '') . ' ' . $node->number : '';
 

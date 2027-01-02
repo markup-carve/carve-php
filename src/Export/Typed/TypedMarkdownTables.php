@@ -182,6 +182,8 @@ final class TypedMarkdownTables
             $this->run->losses->record($host, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
         }
         $this->inline->singleLine++;
+        $inCell = $this->inline->inCell;
+        $this->inline->inCell = true;
         try {
             $parts = [];
             foreach ($cell->children as $child) {
@@ -193,6 +195,7 @@ final class TypedMarkdownTables
             }
         } finally {
             $this->inline->singleLine--;
+            $this->inline->inCell = $inCell;
         }
 
         return str_replace('|', '\\|', MarkdownSyntax::trimSpace(str_replace(["\r", "\n"], ' ', implode(' ', $parts))));

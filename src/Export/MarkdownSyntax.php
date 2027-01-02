@@ -459,13 +459,15 @@ final class MarkdownSyntax
     }
 
     /**
-     * A code span whose fence is longer than any backtick run inside; a tab or a line break needs the HTML element.
+     * A code span whose fence is longer than any backtick run inside; a tab or a line break needs the HTML element, and so
+     * does `\|` in a table cell: readers disagree on which backslash of `\\|` keeps the pipe in the cell.
      *
      * @param string $value
+     * @param bool $element Whether it takes the HTML element in any case.
      *
      * @return string
      */
-    public static function codeSpan(string $value): string
+    public static function codeSpan(string $value, bool $element = false): string
     {
         $content = self::clean($value);
         if ($content === '') {
@@ -473,7 +475,7 @@ final class MarkdownSyntax
         }
         // Markdown reads the text between two HTML tags, so every ASCII punctuation character is a reference there; an
         // empty comment around a line break keeps the line from opening a block, and after `@` from forming an autolink.
-        if (strpbrk($content, "\n\t") !== false) {
+        if ($element || strpbrk($content, "\n\t") !== false) {
             return '<code>' . preg_replace_callback(
                 '/[\n\t\x20-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/',
                 static fn (array $m): string => $m[0] === "\n" ? '<!---->&#10;<!---->'

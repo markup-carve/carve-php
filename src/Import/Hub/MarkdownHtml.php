@@ -244,7 +244,7 @@ final class MarkdownHtml
                 $environment->addInlineParser($emails, self::PRIORITY + 1);
                 $environment->addEventListener(DocumentParsedEvent::class, [$emails, 'onDocumentParsed'], self::PRIORITY - 1);
             }
-            self::addControlUrl($environment, $input);
+            self::addRareParsers($environment, $input);
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
             $environment->addInlineParser(new StrikeFlankDelimiterParser(), self::PRIORITY);
@@ -295,10 +295,13 @@ final class MarkdownHtml
         return $environment;
     }
 
-    private static function addControlUrl(Environment $environment, string $input): void
+    private static function addRareParsers(Environment $environment, string $input): void
     {
         if (preg_match('/https?:\/\/[\x01-\x08\x0e-\x1f]/i', $input) === 1) {
             $environment->addInlineParser(new GfmControlUrlParser(), self::PRIORITY + 1);
+        }
+        if (str_contains($input, '<code>')) {
+            $environment->addInlineParser(new CodeElementParser(), self::CODE_PRIORITY);
         }
     }
 

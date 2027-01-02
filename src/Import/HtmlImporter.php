@@ -356,11 +356,11 @@ final class HtmlImporter
     }
 
     /**
-     * C2-M-082: an entry as an error; a construct assessment (carve#7059) is no loss and keeps its severity.
+     * C2-M-082: a loss as an error; an entry of another channel is none (C2-T-025) and keeps its severity.
      */
     private static function strict(Diagnostic $d): Diagnostic
     {
-        if ($d->channel === Channel::ImportAssessment) {
+        if ($d->channel !== Channel::RenderLoss) {
             return $d;
         }
 

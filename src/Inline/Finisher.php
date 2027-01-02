@@ -722,10 +722,10 @@ final class Finisher
             if ($len > $rest || substr_compare($t, $src, $j, $len) !== 0) {
                 continue;
             }
-            if ($src === '+-' && !$this->runAlone($j, $te, $first, $prev, '+-')) {
+            if ($src === '+-' && !$this->runAlone($j, $first, $prev, '+-')) {
                 continue;
             }
-            if (in_array($src, ['!=', '<=', '>='], true) && !$this->runAlone($j, $te, $first, $prev, '<>=!')) {
+            if (in_array($src, ['!=', '<=', '>='], true) && !$this->runAlone($j, $first, $prev, '<>=!')) {
                 continue;
             }
 
@@ -741,17 +741,16 @@ final class Finisher
 
     /**
      * C2-I-117: an exact sign run next to a listed neighbor is text. Only a neighbor in the same text counts, seen
-     * through a braced comment (C2-I-026); the character after it is read from the source (G-inline-2).
+     * through a braced comment (C2-I-026).
      *
      * @param int $j
-     * @param int $te
      * @param int $first
      * @param int $prevContext The character before the text, seen through braced comments.
      * @param string $neighbors
      *
      * @return bool
      */
-    private function runAlone(int $j, int $te, int $first, int $prevContext, string $neighbors): bool
+    private function runAlone(int $j, int $first, int $prevContext, string $neighbors): bool
     {
         $t = $this->t;
         $prev = -1;
@@ -760,10 +759,7 @@ final class Finisher
         } elseif ($j !== $this->smartEnd) {
             $prev = ord($t[$j - 1]);
         }
-        $afterAt = $j + 2;
-        $after = $afterAt < $te || ($afterAt === $te && substr($t, $te, 2) === '{%')
-            ? $this->sc->nextCp($afterAt)
-            : -1;
+        $after = $this->behind->textAfter($j + 2);
 
         return ($prev < 0 || $prev >= 128 || !str_contains($neighbors, chr($prev)))
             && ($after < 0 || $after >= 128 || !str_contains($neighbors, chr($after)));

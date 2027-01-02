@@ -35,4 +35,15 @@ final class ComparisonSignsRulingTest extends TestCase
             self::assertSame($source . "\n", Carve::format($source), $source);
         }
     }
+
+    /**
+     * C2-I-117, C2-I-026: the opener of an image or the closing mark behind a comment is no neighbor.
+     */
+    public function testAMarkBehindACommentIsNoNeighbor(): void
+    {
+        self::assertSame(
+            '<p>a ≠<img src="a" alt="m"> b ≠<img src="b" alt="m"> <ins>c ±</ins> d +-+ e !=!</p>',
+            Carve::render('a !=![m](a) b !={%x%}![m](b) {+c +-{%x%}+} d +-{%x%}+ e !={%x%}{%y%}!'),
+        );
+    }
 }

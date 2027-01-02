@@ -105,6 +105,20 @@ final class TypedMarkdownNodes
     }
 
     /**
+     * The content of a node that Markdown writes without markup of its own, or null.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    public function flattened(InlineContent $node): ?array
+    {
+        return match (true) {
+            $node instanceof Span => $node->children,
+            $node instanceof InlineExtension => $this->extensionContent($node),
+            default => null,
+        };
+    }
+
+    /**
      * The key of the abbreviation that is all of `$nodes`, also inside marks and links, whose content stays in place.
      * Call it after they are written: an exporter may replace the content of its extension.
      *

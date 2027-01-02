@@ -136,7 +136,16 @@ final class TypedTextInlines implements TypedXrefText
 
     public function style(string $text, string $codes): string
     {
-        return $this->ansi ? $codes . $text . AnsiText::RESET : $text;
+        if (!$this->ansi) {
+            return $text;
+        }
+        // A reset inside the text ends this style too, so the text behind it takes the codes again.
+        if (str_contains($text, AnsiText::RESET)) {
+            $active = '(?:\x1b\[[1-9][0-9]*m)*?' . preg_quote($codes, '/');
+            $text = (string)preg_replace('/(?:\x1b\[0m)++(?!$|' . $active . ')/D', AnsiText::RESET . $codes, $text);
+        }
+
+        return $codes . $text . AnsiText::RESET;
     }
 
     /**

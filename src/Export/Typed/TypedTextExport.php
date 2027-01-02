@@ -508,7 +508,7 @@ final class TypedTextExport
             // The first pass takes every second empty line of a run, the second pass the ones between.
             $held = str_replace(["\n\n", "\n\n"], "\n" . AnsiText::BLANK_HOLD . "\n", $content);
 
-            return $out . (str_starts_with($held, "\n") ? AnsiText::BLANK_HOLD : '') . $held . "\n";
+            return $out . (strspn($held, " \t\n", 0, 1) === 1 ? AnsiText::BLANK_HOLD : '') . $held . "\n";
         }
         if ($node->syntax !== null && $node->syntax !== '') {
             $out .= $this->inline->style('┌── ' . $this->inline->clean($node->syntax) . ' ', AnsiText::DIM) . "\n";
