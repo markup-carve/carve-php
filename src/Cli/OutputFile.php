@@ -76,11 +76,14 @@ final class OutputFile
 
     /**
      * This output where an include of the command may have read the file it replaces. An input may be replaced also where
-     * it is included.
+     * it is included, and an open stream is no file here, wherever the shell sends it (C2-T-015).
      */
     public function overAnInclude(string $command): ?self
     {
-        return $command !== 'fmt' && !$this->isInput ? $this : null;
+        $file = new FilePath($this->path, 'php://stdout');
+        $isOpen = $file->isStream() || str_starts_with($file->writable(), 'php://fd/');
+
+        return $command === 'fmt' || $this->isInput || $isOpen || $file->file() === null ? null : $this;
     }
 
     /**
@@ -92,11 +95,7 @@ final class OutputFile
      */
     public function refuse(array $included): void
     {
-        $file = new FilePath($this->path, 'php://stdout');
-        // C2-T-015: an open stream is no file here, wherever the shell sends it.
-        if ($file->isStream() || str_starts_with($file->writable(), 'php://fd/')) {
-            return;
-        }
+        $file = new FilePath($this->path);
         foreach (array_unique($included) as $path) {
             if ($file->isFileOf(new FilePath($path))) {
                 $this->products = null;

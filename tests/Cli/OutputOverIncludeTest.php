@@ -110,7 +110,7 @@ final class OutputOverIncludeTest extends TestCase
     public function testAnOpenStreamIsNoFile(): void
     {
         $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/bin/carve');
-        foreach (['/dev/stdout', 'php://stdout'] as $stream) {
+        foreach (file_exists('/dev/stdout') ? ['/dev/stdout', 'php://stdout'] : ['php://stdout'] as $stream) {
             file_put_contents('child.crv', "b\n");
             exec($command . ' render -o ' . $stream . ' main.crv >>child.crv', $lines, $status);
 
