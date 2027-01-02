@@ -24,18 +24,11 @@ final class NoteImages extends AltImages
     private const MAX_HIDDEN = 1 << 14;
 
     /**
-     * So many runs of comments may end early in a part.
+     * So many runs of comments may end early in a part without counting towards the bound on its reads.
      *
      * @var int
      */
-    private const SHORT_RUNS = 4;
-
-    /**
-     * More of them only while this many more reads are left for the others.
-     *
-     * @var int
-     */
-    private const READS_KEPT = 3;
+    private const SHORT_RUNS = 12;
 
     private int $shortRuns = 0;
 
@@ -422,10 +415,10 @@ final class NoteImages extends AltImages
      */
     protected function settleRun(array $misread, Scanner $last): void
     {
-        $isScarce = $this->shortRuns >= self::SHORT_RUNS && $this->isLastRead($last->from, $last->end, self::READS_KEPT);
-        $hidden = $isScarce ? [] : $this->hiddenIn($misread[0] ?? 0, $misread[count($misread) - 1] ?? 0, 1);
+        $hidden = $this->shortRuns >= self::SHORT_RUNS ? [] : $this->hiddenIn($misread[0] ?? 0, $misread[count($misread) - 1] ?? 0, 1);
         if ($hidden !== []) {
             $this->shortRuns++;
+            $this->giveBack($last);
             $misread = array_values(array_filter($misread, static fn (int $at): bool => $at < $hidden[0]));
         }
         parent::settleRun($misread, $last);

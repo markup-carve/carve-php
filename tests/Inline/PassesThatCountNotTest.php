@@ -67,6 +67,14 @@ final class PassesThatCountNotTest extends TestCase
         }
     }
 
+    public function testRunsThatEndEarlyTakeNoReadsFromAnImageInFront(): void
+    {
+        $source = str_replace("]]\n", "x ![a %% [\ny %% ](u)\n]]\n", self::front()) . '![^[' . str_repeat('a', 2200)
+            . str_repeat("x %% ]\n", 4) . str_repeat("x %%\n` %%`\n", 4) . " %%\n^[]";
+
+        self::assertSame(1, substr_count(Carve::render($source), '<img '));
+    }
+
     public function testPercentSignsInManyCodeSpansUseUpNoReads(): void
     {
         $source = str_repeat("^[![a %% ]\nx %% [^\n![b %% [[]](u)\n", 35)
