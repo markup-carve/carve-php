@@ -155,6 +155,14 @@ final class FenceOptions8344Test extends TestCase
         );
     }
 
+    public function testAMoveThatShortensTheSourceKeepsTheAbbreviations(): void
+    {
+        $source = '*[A]: ' . str_repeat('x', 100_000) . "\n\n" . str_repeat('A ', 10) . "A\n\n{data-highlight=1}\n```js {1}\na\n```\n";
+        $source .= "\n%% " . str_repeat('y', 137_501 - strlen($source) - 5) . "\n";
+
+        self::assertSame($source, Fixer::fix($source, []));
+    }
+
     /**
      * The tree without places and without the attributes of its code blocks.
      */

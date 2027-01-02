@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\DeepJson;
@@ -58,15 +59,21 @@ final class FenceTree
         }
         $this->compareNodes($this->json($this->document->withChildren([])), $this->json($after->document->withChildren([])), $all);
         foreach ($this->document->children as $at => $child) {
-            $this->compareNodes($this->json(new Document([$child])), $this->json(new Document([$after->document->children[$at]])), $all);
+            $this->compareNodes($this->block($child), $after->block($after->document->children[$at]), $all);
         }
 
         return $this->differing;
     }
 
     /**
-     * One top-level block at a time: the objects of a whole document take many times the memory of its nodes.
+     * One top-level block at a time: the objects of a whole document take many times the memory of its nodes. The length of
+     * the source sets how much the abbreviations may expand.
      */
+    private function block(BlockContent $child): stdClass
+    {
+        return $this->json(new Document([$child], srcByteLength: $this->document->srcByteLength));
+    }
+
     private function json(Document $document): stdClass
     {
         return (object)DeepJson::decode(Carve::encodeTree($document));
@@ -79,7 +86,7 @@ final class FenceTree
     {
         $blocks = [];
         foreach ($this->document->children as $child) {
-            array_push($blocks, ...$this->codeBlocksOf($this->json(new Document([$child]))));
+            array_push($blocks, ...$this->codeBlocksOf($this->block($child)));
         }
         sort($blocks);
 
