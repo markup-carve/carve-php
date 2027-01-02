@@ -50,10 +50,13 @@ trait DiffRendererBlocks
             return $html;
         }
         [$start, $end] = $found;
-        $paragraphs = [NodeType::Paragraph->value, NodeType::Paragraph->value];
-        if (array_column([...$a, ...$b], 'type') === $paragraphs && count($a) === 1) {
-            $content = $this->inlineSteps($a[0]['children'] ?? [], $b[0]['children'] ?? []);
-        } elseif (self::equal($a, $b)) {
+        $whole = new DiffWholeItem($this->markup);
+        [$a, $b] = [$whole->shown($a), $whole->shown($b)];
+        [$left, $right] = [$whole->captionText($a), $whole->captionText($b)];
+        $isSame = fn (string $was): bool => DiffTable::sameCaption($this->markup->inert($was), $this->markup->inert($html), $table);
+        if ($left !== null && $right !== null) {
+            $content = $this->inlineSteps($left, $right);
+        } elseif (self::equal($a, $b) && ($isSame($before) || $isSame($this->fragment($old, false, true)))) {
             return $html;
         } else {
             [$from, $to] = DiffTable::captionIn($before, $table) ?? [0, 0];
@@ -581,9 +584,6 @@ trait DiffRendererBlocks
      */
     private function pairedRow(array $old, array $next, DiffTableRow $before, DiffTableRow $after): string
     {
-        if ($before->cells === null || $after->cells === null) {
-            return $this->markedRow('old', $before) . "\n    " . $this->markedRow('new', $after);
-        }
         $cells = '';
         $oi = 0;
         $ni = 0;
@@ -617,7 +617,7 @@ trait DiffRendererBlocks
         $newText = (new DiffWholeItem($this->markup))->cellText($step['next']);
 
         if ($oldText !== null && $newText !== null) {
-            return $this->markup->withInside($right, $this->inlineSteps($oldText, $newText));
+            return $this->markup->withCellText($right, $this->inlineSteps($oldText, $newText));
         }
         [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
         $shown = (new DiffWholeItem($this->markup))->shown(...);

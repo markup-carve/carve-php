@@ -21,7 +21,7 @@ final readonly class DiffTable
     }
 
     /**
-     * Null where the parts are not those of the tree, as with raw HTML that ends a row or the table.
+     * Null where the parts are not those of the tree, as with HTML of a host that holds table tags.
      *
      * @param string $html
      * @param list<array{string, list<int>}> $expected The element of each written group and the cells of each of its rows.
@@ -32,21 +32,19 @@ final readonly class DiffTable
         if ($read === null || count($read[0]) !== count($expected)) {
             return null;
         }
-        $groups = [];
         foreach ($read[0] as $at => $group) {
             [$name, $counts] = $expected[$at];
             if ($group->name !== $name || count($group->rows) !== count($counts)) {
                 return null;
             }
-            $rows = [];
             foreach ($group->rows as $index => $row) {
-                $exact = $row->cells !== null && count($row->cells) === $counts[$index];
-                $rows[] = $exact ? $row : new DiffTableRow($row->html, $row->open, null);
+                if (count($row->cells) !== $counts[$index]) {
+                    return null;
+                }
             }
-            $groups[] = new DiffTableGroup($name, $group->open, $group->from, $rows);
         }
 
-        return new self($html, $groups, $read[1]);
+        return new self($html, $read[0], $read[1]);
     }
 
     /**
@@ -65,6 +63,14 @@ final readonly class DiffTable
         $end = strrpos($html, '</figcaption>');
 
         return $start === false || $end === false || $end < $start ? null : [$start + 1, $end];
+    }
+
+    public static function sameCaption(string $a, string $b, bool $table): bool
+    {
+        [$left, $right] = [self::captionIn($a, $table), self::captionIn($b, $table)];
+
+        return $left !== null && $right !== null
+            && substr($a, $left[0], $left[1] - $left[0]) === substr($b, $right[0], $right[1] - $right[0]);
     }
 
     /**

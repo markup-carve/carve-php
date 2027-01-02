@@ -116,6 +116,16 @@ final readonly class DiffMarkup
     }
 
     /**
+     * The text of a cell. C2-H-200: a paragraph of a supplied tree keeps its own element in it.
+     */
+    public function withCellText(string $html, string $text): string
+    {
+        $content = $this->inside($html);
+
+        return $this->withInside($html, preg_match('/^<p[\s>]/', $content) ? $this->withInside($content, $text) : $text);
+    }
+
+    /**
      * A table cell on one side only. An empty one is marked too, since its element stays.
      */
     public function markCell(string $kind, string $html): string

@@ -774,11 +774,15 @@ final class TypedDiffRenderer
             return $html;
         }
         [$start, $end] = $found;
-        $left = $this->captionInlines($a);
-        $right = $this->captionInlines($b);
+        $table = $next instanceof Table;
+        $isSame = fn (string $was): bool => DiffTable::sameCaption($this->markup->inert($was), $this->markup->inert($html), $table);
+        $visible = fn (Node $block): bool => !$block instanceof BlockContent || $this->nextHtml->visible($block);
+        $a = array_values(array_filter($this->children($a) ?? [], $visible));
+        $b = array_values(array_filter($this->children($b) ?? [], $visible));
+        [$left, $right] = [$this->captionInlines($a), $this->captionInlines($b)];
         if ($left !== null && $right !== null) {
             $content = $this->inlineSteps($left, $right);
-        } elseif ($this->sameNodes($this->children($a) ?? [], $this->children($b) ?? [])) {
+        } elseif ($this->sameNodes($a, $b) && ($isSame($before) || $isSame($this->fragment($old, false, true)))) {
             return $html;
         } else {
             [$from, $to] = DiffTable::captionIn($before, $old instanceof Table) ?? [0, 0];
@@ -795,14 +799,16 @@ final class TypedDiffRenderer
     }
 
     /**
-     * The text of a caption of one paragraph; null for other blocks.
+     * The text of a caption that writes one paragraph; null for other blocks.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $blocks
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>|null
      */
-    private function captionInlines(Caption $caption): ?array
+    private function captionInlines(array $blocks): ?array
     {
-        $first = count($caption->children) === 1 ? $caption->children[0] : null;
+        $first = count($blocks) === 1 ? $blocks[0] : null;
 
-        return $first instanceof Paragraph ? $this->children($first) : null;
+        return $first instanceof Paragraph && $first->caption === null ? $this->children($first) : null;
     }
 }

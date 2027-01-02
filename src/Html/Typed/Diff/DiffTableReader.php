@@ -43,8 +43,6 @@ final class DiffTableReader
 
     private int $cellsEnd = 0;
 
-    private bool $exact = true;
-
     /**
      * @var array{int, string}|null The start and name of the open cell.
      */
@@ -132,16 +130,14 @@ final class DiffTableReader
             $this->row = [$from, substr($this->html, $from, $to - $from)];
             $this->cells = [];
             $this->cellsEnd = $to;
-            $this->exact = true;
 
             return true;
         }
-        if ($this->row === null) {
+        if ($this->row === null || $this->cellsEnd !== $from) {
             return false;
         }
         [$start, $open] = $this->row;
-        $exact = $this->exact && $this->cellsEnd === $from;
-        $this->rows[] = new DiffTableRow(substr($this->html, $start, $to - $start), $open, $exact ? $this->cells : null);
+        $this->rows[] = new DiffTableRow(substr($this->html, $start, $to - $start), $open, $this->cells);
         $this->row = null;
 
         return true;
@@ -153,8 +149,10 @@ final class DiffTableReader
             return false;
         }
         if ($this->cell === null) {
-            $this->exact = $this->exact && !$closes && $this->cellsEnd === $from;
-            $this->cell = $closes ? null : [$from, $name];
+            if ($closes || $this->cellsEnd !== $from) {
+                return false;
+            }
+            $this->cell = [$from, $name];
         } elseif ($closes && $this->cell[1] === $name) {
             $this->cells[] = substr($this->html, $this->cell[0], $to - $this->cell[0]);
             $this->cellsEnd = $to;

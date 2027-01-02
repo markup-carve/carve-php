@@ -76,6 +76,19 @@ final readonly class DiffWholeItem
     }
 
     /**
+     * The text of a caption that writes one paragraph; null for other blocks.
+     *
+     * @param list<DiffNode> $blocks
+     *
+     * @return list<DiffNode>|null
+     */
+    public function captionText(array $blocks): ?array
+    {
+        return count($blocks) === 1 && $blocks[0]['type'] === NodeType::Paragraph->value && !isset($blocks[0]['caption'])
+            ? $blocks[0]['children'] ?? [] : null;
+    }
+
+    /**
      * The text of a cell that holds one paragraph of its own; null for other blocks.
      *
      * @phpstan-param DiffNode $cell
@@ -89,7 +102,7 @@ final readonly class DiffWholeItem
         $blocks = $cell['children'] ?? [];
         $paragraph = in_array($blocks[0]['type'] ?? null, [NodeType::Paragraph->value, NodeType::CellParagraph->value], true);
 
-        return $paragraph && count($blocks) === 1 ? $blocks[0]['children'] ?? null : null;
+        return $paragraph && count($blocks) === 1 && !isset($blocks[0]['caption']) ? $blocks[0]['children'] ?? null : null;
     }
 
     /**

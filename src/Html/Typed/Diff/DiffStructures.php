@@ -497,9 +497,6 @@ final readonly class DiffStructures
      */
     private function pairedRow(Node $old, Node $next, DiffTableRow $before, DiffTableRow $after): string
     {
-        if ($before->cells === null || $after->cells === null) {
-            return $this->markedRow(DiffStepKind::Old, $before) . "\n    " . $this->markedRow(DiffStepKind::New, $after);
-        }
         $cells = '';
         $oi = 0;
         $ni = 0;
@@ -543,7 +540,7 @@ final readonly class DiffStructures
         [$oldCell, $newCell] = [$this->diff->node($step->old), $this->diff->node($step->next)];
         [$oldText, $newText] = [$this->cellText($oldCell), $this->cellText($newCell)];
         if ($oldText !== null && $newText !== null) {
-            return $this->markup->withInside($right, $this->diff->inlineSteps($oldText, $newText));
+            return $this->markup->withCellText($right, $this->diff->inlineSteps($oldText, $newText));
         }
         [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
 
@@ -576,7 +573,9 @@ final readonly class DiffStructures
         $blocks = $node instanceof TableCell ? $node->children : [];
         $first = count($blocks) === 1 ? $blocks[0] : null;
 
-        return $first instanceof Paragraph || $first instanceof CellParagraph ? $this->diff->children($first) : null;
+        $isText = $first instanceof CellParagraph || ($first instanceof Paragraph && $first->caption === null);
+
+        return $isText ? $this->diff->children($first) : null;
     }
 
     /**

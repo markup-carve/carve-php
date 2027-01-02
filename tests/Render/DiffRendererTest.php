@@ -331,24 +331,36 @@ final class DiffRendererTest extends TestCase
 
     #[TestWith([false])]
     #[TestWith([true])]
-    public function testACaptionOfMoreBlocksShowsBothSides(bool $transform): void
+    public function testACaptionComparesItsWrittenBlocks(bool $transform): void
     {
-        $tree = static function (string $text): string {
-            $paragraph = static fn (string $value): array => ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $value]]];
-            $cell = ['type' => 'table_cell', 'header' => false, 'children' => [['type' => 'cell_paragraph', 'children' => []]]];
-            $body = ['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => [$cell]]]];
-            $caption = ['type' => 'caption', 'children' => [$paragraph('one'), $paragraph($text)]];
-            $table = ['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => [$body], 'caption' => $caption];
+        $diff = fn (array $old, array $next): string => $this->treeDiff(['a'], $old, ['a'], $next, $transform);
+        $hidden = static fn (string $value): array => ['type' => 'comment', 'form' => 'line', 'value' => $value];
+        [$one, $two, $three] = [$this->paragraph('one'), $this->paragraph('two'), $this->paragraph('three')];
 
-            return json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => [$table]], JSON_THROW_ON_ERROR);
-        };
-        $html = Carve::renderDiff(
-            Carve::decodeTree($tree('two')),
-            Carve::decodeTree($tree('three')),
-            $this->tableOptions($transform),
-        );
+        $html = $diff([$one, $two], [$one, $three]);
         self::assertMatchesRegularExpression('~<caption><del[^>]*>\s*<p>one</p>\s*<p>two</p>\s*</del><ins[^>]*>~', $html);
         self::assertStringContainsString('<p>three</p>', $html);
+        self::assertStringContainsString('<caption>one</caption>', $diff([$one, $hidden('x')], [$one, $hidden('y')]));
+        self::assertStringContainsString(
+            '<caption><del class="carve-diff">two</del><ins class="carve-diff">three</ins></caption>',
+            $diff([$two, $hidden('x')], [$three, $hidden('x')]),
+        );
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testCellsOfASuppliedTree(bool $transform): void
+    {
+        $paragraph = fn (string $text): array => $this->paragraph($text) + ['attrs' => ['id' => 'p']];
+        self::assertStringContainsString(
+            '<td><p id="p"><del class="carve-diff">b</del><ins class="carve-diff">c</ins></p></td>',
+            $this->treeDiff([$paragraph('b')], null, [$paragraph('c')], null, $transform),
+        );
+        $raw = ['type' => 'raw_block', 'format' => 'html', 'value' => '<span title="</td><td>">a</span>'];
+        $html = $this->treeDiff([$raw, 'x'], null, [$raw, 'y'], null, $transform);
+        self::assertStringContainsString($raw['value'], $html);
+        self::assertSame(2, substr_count($html, '<table>'));
+        self::assertSame(1, substr_count($html, '<ins'));
     }
 
     #[TestWith([false])]
@@ -374,6 +386,52 @@ final class DiffRendererTest extends TestCase
         };
         self::assertGreaterThan(0, $count(2));
         self::assertSame($count(2), $count(40));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function paragraph(string $text): array
+    {
+        return ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $text]]];
+    }
+
+    /**
+     * The diff of two tables of one row, whose cells are texts or blocks.
+     *
+     * @param list<string|array<string, mixed>> $old
+     * @param list<array<string, mixed>>|null $oldCaption
+     * @param list<string|array<string, mixed>> $next
+     * @param list<array<string, mixed>>|null $nextCaption
+     * @param bool $transform
+     */
+    private function treeDiff(array $old, ?array $oldCaption, array $next, ?array $nextCaption, bool $transform): string
+    {
+        $tree = static function (array $cells, ?array $caption): Document {
+            $row = array_map(static fn (string|array $cell): array => [
+
+                'type' => 'table_cell',
+                'header' => false,
+                'children' => [
+                    is_array($cell) ? $cell : ['type' => 'cell_paragraph', 'children' => [['type' => 'text', 'value' => $cell]]],
+                ],
+            ], $cells);
+            $table = [
+                'type' => 'table',
+                'columns' => array_fill(0, count($cells), ['type' => 'table_column']),
+                'children' => [['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => $row]]]],
+            ];
+            if ($caption !== null) {
+                $table['caption'] = ['type' => 'caption', 'children' => $caption];
+            }
+
+            return Carve::decodeTree(json_encode(
+                ['type' => 'document', 'astVersion' => '3.0', 'children' => [$table]],
+                JSON_THROW_ON_ERROR,
+            ));
+        };
+
+        return Carve::renderDiff($tree($old, $oldCaption), $tree($next, $nextCaption), $this->tableOptions($transform));
     }
 
     private function tableOptions(bool $transform): Options
