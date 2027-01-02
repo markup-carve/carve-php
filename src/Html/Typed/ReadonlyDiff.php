@@ -95,29 +95,29 @@ final class ReadonlyDiff
     }
 
     /**
-     * C2-H-206: the host renders each code block of a tree once, though the diff writes a block alone and
-     * with its tree. The old form of a block can have other default HTML, without its source line.
+     * C2-H-206: the host renders each code block of a tree once, though the diff writes a block alone and with its tree.
+     * The default HTML differs between those by the source line, so the one inside the host's answer is exchanged.
      */
     private function once(?Closure $host): ?Closure
     {
         if ($host === null) {
             return null;
         }
-        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node\CodeBlock, array<string, array{string|null}>> $written */
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node\CodeBlock, array{string|null, string}> $written */
         $written = new WeakMap();
 
         return static function (CodeBlock $node, string $default) use ($host, $written): ?string {
-            $known = $written[$node] ?? [];
-            if (!isset($known[$default])) {
+            if (!isset($written[$node])) {
                 $html = $host($node, $default);
                 if ($html !== null && !is_string($html)) {
                     throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
                 }
-                $known[$default] = [$html];
-                $written[$node] = $known;
+                $written[$node] = [$html, $default];
             }
 
-            return $known[$default][0];
+            [$html, $first] = $written[$node];
+
+            return $html === null || $first === $default ? $html : str_replace($first, $default, $html);
         };
     }
 

@@ -166,6 +166,25 @@ final class DiffProfileEqual8835Test extends TestCase
         self::assertSame(Carve::render($tree, $options), Carve::renderDiff($tree, $tree, $options));
     }
 
+    public function testASourceLineAsksTheHostOnceForABlock(): void
+    {
+        $calls = 0;
+        $options = new Options(
+            profile: RenderProfile::Article,
+            sourceLines: true,
+            codeBlockRenderer: static function (CodeBlock $node, string $html) use (&$calls): string {
+                $calls++;
+
+                return $html;
+            },
+        );
+        $tree = Carve::parse("a\n\n```\nx\n```\n");
+        Carve::renderDiff($tree, Carve::parse("a\n"), $options);
+        self::assertSame(1, $calls);
+        Carve::renderDiff($tree, $tree, $options);
+        self::assertSame(2, $calls);
+    }
+
     /**
      * @return array<string, string> The change view of the readonly path and of the engine path.
      */
