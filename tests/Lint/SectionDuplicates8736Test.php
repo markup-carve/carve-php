@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Option\Includes;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -157,6 +158,7 @@ final class SectionDuplicates8736Test extends TestCase
         yield 'a footnote' => ["= B\n\npara[^n]\n\n[^n]: x[^zz]\n\n{$next}", [5]];
         yield 'a footnote behind a link definition' => ["= B\n\n[para][l][^n]\n\n[l]: /u\n\n[^n]: x[^zz]\n\n{$next}", [7]];
         yield 'a footnote behind a subheading' => ["= B\n\n== S\n\n[^n]: x[^zz]\n\n{$next}", [5, 5]];
+        yield 'a footnote behind a claimed fence' => ["= B\n\npara[^n]\n\n::: details\nx\n:::\n\n[^n]: x[^zz]\n\n{$next}", [9]];
         yield 'a footnote in front of the section' => ["[^n]: x[^zz]\n\n= B\n\npara[^n]\n\n{$next}", []];
         yield 'a block alone' => ["{#B}\npara[^n]\n\n[^n]: x[^zz]\n\n{$next}", []];
     }
@@ -172,7 +174,7 @@ final class SectionDuplicates8736Test extends TestCase
     {
         $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
         $found = [];
-        foreach (Carve::lint("{{ f.crv #B }}\n", new Options(includes: $includes)) as $entry) {
+        foreach (Carve::lint("{{ f.crv #B }}\n", new Options(includes: $includes, extensions: [Details::bundle()])) as $entry) {
             $found[] = $this->line($text, $entry);
         }
 
@@ -182,18 +184,34 @@ final class SectionDuplicates8736Test extends TestCase
     /**
      * C2-N-087: the first selected visit keeps the finding, also where only a later one holds both definitions.
      */
-    public function testARepeatedDefinitionNamesTheFirstIncludeThatHoldsIt(): void
+    #[TestWith(["{{ f.crv #B }}\n\n{{ f.crv }}\n"])]
+    #[TestWith(["{{ f.crv }}\n\n{{ f.crv #B }}\n"])]
+    public function testARepeatedDefinitionNamesTheFirstIncludeThatHoldsIt(string $source): void
     {
         $text = "[^m]: y\n\n= B\n\npara[^m]\n\n[^m]: z\n";
         $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
         $found = [];
-        foreach (Carve::lint("{{ f.crv #B }}\n\n{{ f.crv }}\n", new Options(includes: $includes)) as $entry) {
+        foreach (Carve::lint($source, new Options(includes: $includes)) as $entry) {
             if ($entry->code->value === 'duplicate-footnote-definition') {
                 $found[] = [$this->line($text, $entry), $entry->includedBy[0]->range->startOffset ?? null];
             }
         }
 
         self::assertSame([[7, 0]], $found);
+    }
+
+    public function testARepeatedIdOfAClaimedExtensionKeepsItsPath(): void
+    {
+        $text = "= B\n\n{#r}\npara\n\n{#r}\n::: details \"D\"\nhello\n:::\n";
+        $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
+        $paths = [];
+        foreach (Carve::lint("{{ f.crv #B }}\n", new Options(includes: $includes, extensions: [Details::bundle()])) as $entry) {
+            if ($entry->code->value === 'duplicate-id') {
+                $paths[] = $entry->path;
+            }
+        }
+
+        self::assertSame(['/children/0/children/2'], $paths);
     }
 
     public function testTheSectionOfAnotherFileWithTheSameTextDoesNotCount(): void

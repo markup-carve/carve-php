@@ -31,6 +31,11 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
 final class Includes
 {
     /**
+     * @var array<string, true>
+     */
+    private const PARSE_OPTIONS = ['extensions' => true, 'headingIds' => true];
+
+    /**
      * @var list<string>
      */
     private const DEFINITIONS = ['link_reference_definition', 'footnote', 'abbreviation_def', 'citation_definition', 'snippet_definition'];
@@ -92,7 +97,7 @@ final class Includes
         $visit->walkReferences($tree, '', '', '', [self::scope(self::kids($tree), '')]);
         $visit->walk($tree, '');
         // C2-N-086: an entry of the expanded parse counts only inside the part of its file that was linted.
-        $visit->out = $visit->once([...$visit->out, ...$visit->parseFindings($parsed)]);
+        $visit->out = $visit->once([...$visit->parseFindings($parsed), ...$visit->out]);
         $own = array_filter($own, $visit->references->kept(...));
         // C2-N-096: a definition one file of the expansion uses is used, and one that loses to an earlier one takes no hint.
         $kept = static function (Diagnostic $entry) use ($losing, $used): bool {
@@ -131,7 +136,7 @@ final class Includes
 
             return $answer;
         };
-        $engineOptions = ['includes' => $config] + array_intersect_key($this->options, ['extensions' => true, 'headingIds' => true]);
+        $engineOptions = ['includes' => $config] + array_intersect_key($this->options, self::PARSE_OPTIONS);
         $opts = Options::from($engineOptions, ['parse', 'resolve']);
         $parse = new TypedParse($opts);
 
@@ -376,7 +381,8 @@ final class Includes
     }
 
     /**
-     * A repeated definition that the expanded parse and the parse of its file both report is one finding.
+     * C2-N-087: a repeated definition that the expanded parse and the parse of its file both report is one finding, at
+     * the first include that holds it. At one include the entry of the expanded parse has the closer path.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      *
@@ -384,18 +390,43 @@ final class Includes
      */
     private function once(array $entries): array
     {
-        $seen = [];
-
-        return array_values(array_filter($entries, static function (Diagnostic $entry) use (&$seen): bool {
+        $visits = [];
+        foreach ($this->parts as $at => $part) {
+            $visits[$this->chainKey($part[3])] ??= $at;
+        }
+        $out = [];
+        $kept = [];
+        foreach ($entries as $entry) {
             if ($entry->file === null || $entry->range === null || !str_starts_with($entry->code->value, 'duplicate-')) {
-                return true;
+                $out[] = $entry;
+
+                continue;
             }
             $key = $entry->file . "\0" . $entry->range->startOffset . "\0" . $entry->code->value;
-            $first = !isset($seen[$key]);
-            $seen[$key] = true;
+            $visit = $visits[$this->chainKey($entry->includedBy ?? [])] ?? PHP_INT_MAX;
+            if (!isset($kept[$key])) {
+                $kept[$key] = [count($out), $visit];
+                $out[] = $entry;
+            } elseif ($visit < $kept[$key][1]) {
+                $out[$kept[$key][0]] = $entry;
+                $kept[$key][1] = $visit;
+            }
+        }
 
-            return $first;
-        }));
+        return array_values($out);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\IncludeSite> $chain
+     */
+    private function chainKey(array $chain): string
+    {
+        $key = '';
+        foreach ($chain as $site) {
+            $key .= $site->file . "\0" . ($site->range->startOffset ?? -1) . "\0";
+        }
+
+        return $key;
     }
 
     /**
@@ -515,10 +546,8 @@ final class Includes
      */
     private function section(array $node, string $text): array
     {
-        $tree = self::encoded(DeepJson::decode(
-            $this->json((new TypedParse(Options::from([], ['parse', 'resolve'])))->parse($text, true)->tree),
-            true,
-        ));
+        $parse = new TypedParse(Options::from(array_intersect_key($this->options, self::PARSE_OPTIONS), ['parse', 'resolve']));
+        $tree = self::encoded(DeepJson::decode($this->json($parse->parse($text, true)->tree), true));
         $places = [];
         $ends = [];
         self::places($tree, '', $places, $ends);
