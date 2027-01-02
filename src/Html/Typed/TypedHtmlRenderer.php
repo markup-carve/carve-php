@@ -542,20 +542,6 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-116: reports the reserved attribute names of the notes among blocks that are written without `blocks()`.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
-     */
-    public function loseNoteNames(array $nodes): void
-    {
-        foreach ($nodes as $node) {
-            if ($node instanceof Footnote) {
-                $this->aw->loseReservedNames($node->attrs);
-            }
-        }
-    }
-
-    /**
      * C2-H-019, C2-H-070: a link definition or a comment writes nothing at its place, nor does a paragraph of only
      * comments once the breaks C2-H-069 drops are left out.
      */

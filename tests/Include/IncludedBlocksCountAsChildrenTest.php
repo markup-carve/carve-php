@@ -66,14 +66,40 @@ final class IncludedBlocksCountAsChildrenTest extends TestCase
     }
 
     /**
-     * C2-H-116: the note is not written in the description, and its reserved name is still reported.
+     * @return array<string, array{string, list<array{string, string|null, string}>}>
      */
-    public function testAnIncludedNoteInADescriptionReportsItsReservedName(): void
+    public static function reports(): array
     {
-        foreach (['raw.crv', 'rawtext.crv'] as $file) {
-            $result = Carve::renderWithDiagnostics(":: T\n: {{ " . $file . " }}\n", self::options());
-            $codes = array_map(static fn ($entry) => (string)$entry->code->value, $result->diagnostics);
-            self::assertSame(['carrier-attribute-dropped'], $codes, $file);
+        $note = "{data-carve-raw=x}\n[^q]: n\n";
+        $body = '/children/0/children/1/children/0/children/';
+        $dropped = static fn (int $at): array => ['carrier-attribute-dropped', 'f', $body . $at];
+        $denied = static fn (int $at): array => ['destination-denied', 'f', $body . $at . '/children/0/href'];
+
+        return [
+            'a note only' => [$note, [$dropped(0)]],
+            'a note behind the paragraph' => ["[a](javascript:a)\n\n" . $note, [$denied(0), $dropped(1)]],
+            'a note in front of the paragraph' => [$note . "\n[a](javascript:a)\n", [$dropped(0), $denied(1)]],
+        ];
+    }
+
+    /**
+     * C2-H-116, C2-H-205: the description is written bare, and what its note reports keeps its place and order.
+     *
+     * @param string $file
+     * @param list<array{string, string|null, string}> $expected
+     */
+    #[DataProvider('reports')]
+    public function testAnIncludedNoteInADescriptionReportsItsReservedName(string $file, array $expected): void
+    {
+        $resolver = static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse($file, $request->path);
+        foreach ([null, 1] as $max) {
+            $includes = new Includes(resolver: $resolver);
+            $options = $max === null ? new Options(includes: $includes) : new Options(includes: $includes, maxLosses: $max);
+            $found = [];
+            foreach (Carve::renderWithDiagnostics(":: T\n: {{ f }}\n", $options)->diagnostics as $entry) {
+                $found[] = [(string)$entry->code->value, $entry->file, $entry->path];
+            }
+            self::assertSame(array_slice($expected, 0, $max), $found);
         }
     }
 
