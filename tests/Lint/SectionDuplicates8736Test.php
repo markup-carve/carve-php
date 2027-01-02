@@ -229,6 +229,30 @@ final class SectionDuplicates8736Test extends TestCase
         self::assertSame(['/children/0/fallback/1/children/3'], $paths);
     }
 
+    /**
+     * C2-N-086: below a claimed extension the section ends at the same line as anywhere else.
+     *
+     * @param string $text
+     * @param string $code
+     * @param list<int> $lines
+     */
+    #[TestWith(["= B\n\npara[^n]\n\n::: details\nx\n:::\n\n[^n]: x[^zz]\n", 'unresolved-footnote', [9]])]
+    #[TestWith(["[^n]: {#r}\n    > x\n\n= B\n\n{#r}\npara[^n]\n", 'duplicate-id', [6]])]
+    public function testASectionInAClaimedExtensionEndsAtTheSameLine(string $text, string $code, array $lines): void
+    {
+        $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
+        foreach (["{{ f.crv #B }}\n", "::: details\n{{ f.crv #B }}\n:::\n"] as $source) {
+            $found = [];
+            foreach (Carve::lint($source, new Options(includes: $includes, extensions: [Details::bundle()])) as $entry) {
+                if ($entry->code->value === $code) {
+                    $found[] = $this->line($text, $entry);
+                }
+            }
+
+            self::assertSame($lines, $found);
+        }
+    }
+
     public function testTheSectionOfAnotherFileWithTheSameTextDoesNotCount(): void
     {
         $text = "= T\n\npara\n\n= Bad\n\n```js\ncode";

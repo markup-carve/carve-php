@@ -56,13 +56,12 @@ final class Includes
     private array $out = [];
 
     /**
-     * The children path, the file text, the linted part and the include sites of each expanded Carve include.
+     * The file text, the linted part and the position in the document of each expanded Carve include, by its sites.
      *
-     * @var list<array{
-     *     string,
+     * @var array<string, array{
      *     string,
      *     array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null},
-     *     array<\MarkupCarve\Carve\Diagnostics\IncludeSite>,
+     *     int,
      * }>
      */
     private array $parts = [];
@@ -354,7 +353,7 @@ final class Includes
             return;
         }
         $part = $this->part($node, $options, $text);
-        $this->parts[] = [$path . '/children/', $text, $part, $chain];
+        $this->parts[$this->chainKey($chain)] ??= [$text, $part, count($this->parts)];
         $entries = Linter::lintSource($part[0], $this->options, $parse);
         if (isset($node['section'])) {
             array_push($entries, ...$this->duplicates($parse->diagnostics ?? []));
@@ -391,10 +390,6 @@ final class Includes
      */
     private function once(array $entries): array
     {
-        $visits = [];
-        foreach ($this->parts as $at => $part) {
-            $visits[$this->chainKey($part[3])] ??= $at;
-        }
         $out = [];
         $kept = [];
         foreach ($entries as $entry) {
@@ -404,7 +399,7 @@ final class Includes
                 continue;
             }
             $key = $entry->file . "\0" . $entry->range->startOffset . "\0" . $entry->code->value;
-            $visit = $visits[$this->chainKey($entry->includedBy ?? [])] ?? PHP_INT_MAX;
+            $visit = $this->parts[$this->chainKey($entry->includedBy ?? [])][2] ?? PHP_INT_MAX;
             if (!isset($kept[$key])) {
                 $kept[$key] = [count($out), $visit];
                 $out[] = $entry;
@@ -457,43 +452,18 @@ final class Includes
     }
 
     /**
-     * Whether an entry of the expanded parse stands in the linted part of the deepest include whose children hold it; a
-     * line or region selection appends definitions of its file that it did not select (C2-N-020).
+     * Whether an entry of the expanded parse stands in the linted part of the include that reached it; a selection
+     * appends definitions of its file that it did not select (C2-N-020). The path of an entry below an extension differs
+     * from the one of the walk, its include sites do not.
      */
     private function inLintedPart(Diagnostic $entry): bool
     {
         if ($entry->file === null || $entry->range === null) {
             return true;
         }
-        if ($entry->path === null) {
-            return $this->inOwnPart($entry, $entry->range->startOffset);
-        }
-        $deepest = null;
-        foreach ($this->parts as $at) {
-            if (str_starts_with($entry->path, $at[0]) && ($deepest === null || strlen($at[0]) > strlen($deepest[0]))) {
-                $deepest = $at;
-            }
-        }
-        if ($deepest === null) {
-            return true;
-        }
+        $at = $this->parts[$this->chainKey($entry->includedBy ?? [])] ?? null;
 
-        return $this->inPart($entry->range->startOffset, $deepest[1], $deepest[2]);
-    }
-
-    /**
-     * C2-N-086: a block without a place in the tree is one that the section of its file left out, or the content of an
-     * extension. Its include sites tell the include that reached it.
-     */
-    private function inOwnPart(Diagnostic $entry, int $start): bool
-    {
-        foreach ($this->parts as [, $text, $part, $chain]) {
-            if ($chain == $entry->includedBy) {
-                return $this->inPart($start, $text, $part);
-            }
-        }
-
-        return true;
+        return $at === null || $this->inPart($entry->range->startOffset, $at[0], $at[1]);
     }
 
     /**
@@ -559,7 +529,7 @@ final class Includes
         $heading = false;
         foreach (self::kids($node) as $i => $child) {
             $key = self::placeKey($child);
-            $path = $key === null ? null : ($places[$key] ?? null);
+            $path = $key === null ? null : ($places[$key] ?? $places['claimed' . strstr($key, "\0")] ?? null);
             if ($path !== null) {
                 $paths[$path] = '/children/' . $i;
             }
@@ -612,6 +582,10 @@ final class Includes
         $key = self::placeKey($node);
         if ($key !== null && !isset($places[$key])) {
             $places[$key] = $path;
+            // The children of a claimed block are expanded without the extensions.
+            if (isset($node['fallback'])) {
+                $places['claimed' . strstr($key, "\0")] = $path;
+            }
         }
         foreach ($node as $slot => $value) {
             if ($slot === 'pos' || $slot === 'attrs' || !is_array($value)) {
