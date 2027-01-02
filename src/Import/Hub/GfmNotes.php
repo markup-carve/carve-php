@@ -10,6 +10,7 @@ use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
 use League\CommonMark\Node\Inline\Text;
+use MarkupCarve\Carve\Resolve\UnicodeCase;
 
 /**
  * carve#7142: the note section holds the first definition of every label in source order, as 0.1 imported it; the
@@ -76,6 +77,6 @@ final class GfmNotes
     {
         $collapsed = trim((string)preg_replace('/[\t\n\r ]+/', ' ', $label), ' ');
 
-        return mb_strtoupper(mb_strtolower($collapsed, 'UTF-8'), 'UTF-8');
+        return (new UnicodeCase())->key($collapsed);
     }
 }

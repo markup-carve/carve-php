@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Generated;
 
+use CharacterTableGenerator;
 use PHPUnit\Framework\TestCase;
 use TableGenerator;
 
@@ -24,6 +25,13 @@ final class TablesDriftTest extends TestCase
             (string)file_get_contents($root . '/src/Generated/Tables.php'),
             'Tables.php is out of date: run php scripts/generate-tables.php',
         );
+    }
+
+    public function testGeneratedCharacterTablesAreCurrent(): void
+    {
+        $root = dirname(__DIR__, 2);
+        require_once $root . '/scripts/CharacterTableGenerator.php';
+        $this->assertSame(CharacterTableGenerator::generate(), (string)file_get_contents($root . '/src/Generated/CharacterTables.php'));
     }
 
     /**

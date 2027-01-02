@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Export\AnsiText;
+use MarkupCarve\Carve\Writer\TextClusters;
 
 /**
  * Tables as plain text rows or an ANSI box (Text::table()), with a loss for each spanned cell.
@@ -117,10 +118,11 @@ final class TypedTextTables
             return '';
         }
         $columns = max(array_map('count', $rows));
+        $clusters = new TextClusters();
         $widths = array_fill(0, $columns, 0);
         foreach ($rows as $row) {
             foreach ($row as $at => [$text]) {
-                $widths[$at] = max($widths[$at], AnsiText::displayWidth(AnsiText::stripAnsi($text)));
+                $widths[$at] = max($widths[$at], AnsiText::displayWidth(AnsiText::stripAnsi($text), $clusters));
             }
         }
         $out = $this->border('┌', '┬', '┐', $widths);
@@ -131,7 +133,7 @@ final class TypedTextTables
             $parts = [];
             foreach ($widths as $at => $width) {
                 $text = $row[$at][0] ?? '';
-                $padded = $text . str_repeat(' ', max(0, $width - AnsiText::displayWidth(AnsiText::stripAnsi($text))));
+                $padded = $text . str_repeat(' ', max(0, $width - AnsiText::displayWidth(AnsiText::stripAnsi($text), $clusters)));
                 $parts[] = ' ' . ($header ? $this->inline->style($padded, AnsiText::BOLD) : $padded) . ' ';
             }
             $out .= $bar . implode($bar, $parts) . $bar . "\n";

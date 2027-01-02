@@ -4,98 +4,278 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Generated\CharacterTables;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
- * C2-W-119: the grapheme clusters of a text, from ICU where PHP has the function for it. Elsewhere a cluster is a code point
- * with the marks glued to it, a joined emoji, a flag or a Hangul syllable.
+ * C2-W-119: the extended grapheme clusters of a text by UAX #29 of Unicode 18.0.0, read from the engine's own tables, since
+ * ICU follows the host. What stands before the current code point is carried forward.
  *
  * @internal
  */
-final readonly class TextClusters
+final class TextClusters
 {
     /**
-     * The signs below the emoji blocks that stand in a joined emoji of Unicode (`emoji-zwj-sequences.txt`).
-     *
-     * @var array<int>
+     * @var int
      */
-    private const JOINED_SIGNS = [
-        0x2194, 0x2195, 0x2620, 0x2640, 0x2642, 0x2695, 0x2696, 0x26A7, 0x26D3, 0x26F9,
-        0x2708, 0x2744, 0x2764, 0x27A1, 0x2B1B,
-    ];
+    private const CR = 1;
 
     /**
-     * @param string $text
-     *
-     * @return array<string>
+     * @var int
      */
-    public function of(string $text): array
-    {
-        if (function_exists('grapheme_str_split')) {
-            $parts = grapheme_str_split($text);
-            if (is_array($parts)) {
-                return array_filter($parts, is_string(...));
-            }
-        }
-        $out = [];
-        $last = 0;
-        $flag = false;
-        $isEmoji = false;
-        $n = strlen($text);
-        for ($i = 0; $i < $n; $i += Chars::len($text, $i)) {
-            $cp = Chars::at($text, $i);
-            $char = substr($text, $i, Chars::len($text, $i));
-            // A flag is two regional indicators.
-            $flag = !$flag && $this->isRegional($cp) && $this->isRegional($last);
-            if ($out !== [] && ($flag || Chars::isGlue($cp) || $this->joins($last, $cp, $isEmoji))) {
-                $out[count($out) - 1] .= $char;
-            } else {
-                $out[] = $char;
-                $isEmoji = $this->isEmoji($cp);
-            }
-            // Only one joiner joins.
-            $isEmoji = $isEmoji && ($cp !== 0x200D || $last !== 0x200D);
-            $last = $cp;
-        }
-
-        return $out;
-    }
-
-    private function isEmoji(int $cp): bool
-    {
-        return ($cp >= 0x1F300 && $cp <= 0x1FAFF) || in_array($cp, self::JOINED_SIGNS, true);
-    }
-
-    private function isRegional(int $cp): bool
-    {
-        return $cp >= 0x1F1E6 && $cp <= 0x1F1FF;
-    }
+    private const LF = 2;
 
     /**
-     * Whether a cluster goes on at the second code point: an emoji behind a joiner, a skin tone, a part of a Hangul syllable.
+     * @var int
      */
-    private function joins(int $last, int $cp, bool $isEmoji): bool
+    private const CONTROL = 3;
+
+    /**
+     * @var int
+     */
+    private const EXTEND = 4;
+
+    /**
+     * @var int
+     */
+    private const ZWJ = 5;
+
+    /**
+     * @var int
+     */
+    private const REGIONAL_INDICATOR = 6;
+
+    /**
+     * @var int
+     */
+    private const PREPEND = 7;
+
+    /**
+     * @var int
+     */
+    private const SPACING_MARK = 8;
+
+    /**
+     * @var int
+     */
+    private const L = 9;
+
+    /**
+     * @var int
+     */
+    private const V = 10;
+
+    /**
+     * @var int
+     */
+    private const T = 11;
+
+    /**
+     * @var int
+     */
+    private const LV = 12;
+
+    /**
+     * @var int
+     */
+    private const LVT = 13;
+
+    /**
+     * @var int
+     */
+    private const CLASS_BITS = 15;
+
+    /**
+     * @var int
+     */
+    private const WIDE = 16;
+
+    /**
+     * @var int
+     */
+    private const PICTOGRAPHIC = 32;
+
+    /**
+     * @var int
+     */
+    private const CONSONANT = 64;
+
+    /**
+     * @var int
+     */
+    private const LINKER = 128;
+
+    /**
+     * @var int
+     */
+    private const EXTENDER = 256;
+
+    /**
+     * @var int
+     */
+    private const KNOWN_LIMIT = 8192;
+
+    /**
+     * The break class and the properties of the characters read so far.
+     *
+     * @var array<array-key, int>
+     */
+    private array $known = [];
+
+    /**
+     * The break class of the code point before, 0 for one without a class.
+     */
+    private int $before = 0;
+
+    /**
+     * The regional indicators that end at the code point before.
+     */
+    private int $indicators = 0;
+
+    /**
+     * GB9c: the last code point that is no Indic extender without the linker property is a linker.
+     */
+    private bool $isLinked = false;
+
+    /**
+     * GB11: the last code point that is not Extend is pictographic, read before a joiner and at it.
+     */
+    private bool $isPictographic = false;
+
+    private bool $isJoinedPictographic = false;
+
+    public function width(string $text): int
     {
-        if ($cp >= 0x1F3FB && $cp <= 0x1F3FF) {
+        $this->before = $this->indicators = 0;
+        $this->isLinked = $this->isPictographic = $this->isJoinedPictographic = false;
+        $width = 0;
+        $isWide = false;
+        $isPlain = true;
+        foreach (mb_str_split($text, 1, 'UTF-8') as $at => $char) {
+            $traits = $this->known[$char] ?? $this->read($char);
+            $class = $traits & self::CLASS_BITS;
+            // Most clusters are one code point that no rule but the last reads.
+            if ($isPlain && ($traits & ~self::WIDE) === 0) {
+                $width += $at === 0 ? 0 : ($isWide ? 2 : 1);
+                $isWide = $traits !== 0;
+
+                continue;
+            }
+            if ($at > 0 && $this->breaksBefore($traits, $class)) {
+                $width += $isWide ? 2 : 1;
+                $isWide = false;
+            }
+            $isWide = $isWide || ($traits & self::WIDE) !== 0;
+            $this->advance($traits, $class);
+            $isPlain = $class === 0 && !$this->isLinked && !$this->isPictographic;
+        }
+
+        return $width + ($isWide ? 2 : 1);
+    }
+
+    private function read(string $char): int
+    {
+        $code = Chars::at($char, 0);
+        if (count($this->known) >= self::KNOWN_LIMIT) {
+            $this->known = [];
+        }
+
+        $traits = $this->property(CharacterTables::BREAKS, $code, 3);
+        $traits |= $this->property(CharacterTables::WIDE, $code) * self::WIDE;
+        $traits |= $this->property(CharacterTables::PICTOGRAPHIC, $code) * self::PICTOGRAPHIC;
+        $traits |= $this->property(CharacterTables::INDIC_CONSONANT, $code) * self::CONSONANT;
+        $traits |= $this->property(CharacterTables::INDIC_LINKER, $code) * self::LINKER;
+        $traits |= $this->property(CharacterTables::INDIC_EXTEND, $code) * self::EXTENDER;
+
+        return $this->known[$char] = $traits;
+    }
+
+    private function breaksBefore(int $traits, int $class): bool
+    {
+        // GB3 to GB5.
+        if ($this->before === self::CR && $class === self::LF) {
+            return false;
+        }
+        if ($this->isControl($this->before) || $this->isControl($class)) {
             return true;
         }
-        if ($last === 0x200D) {
-            return $isEmoji && $this->isEmoji($cp);
-        }
 
-        return $this->joinsHangul($last, $cp);
+        return !$this->joinsHangul($class) && !$this->joinsCluster($traits, $class);
     }
 
-    private function joinsHangul(int $last, int $cp): bool
+    private function isControl(int $class): bool
     {
-        $isSyllable = $last >= 0xAC00 && $last <= 0xD7A3;
-        if ($cp >= 0x1160 && $cp <= 0x11A7) {
-            return ($last >= 0x1100 && $last <= 0x11A7) || ($isSyllable && ($last - 0xAC00) % 28 === 0);
+        return $class >= self::CR && $class <= self::CONTROL;
+    }
+
+    /**
+     * GB6 to GB8: no break inside a Hangul syllable.
+     */
+    private function joinsHangul(int $class): bool
+    {
+        return match ($this->before) {
+            self::L => $class === self::L || $class === self::V || $class === self::LV || $class === self::LVT,
+            self::LV, self::V => $class === self::V || $class === self::T,
+            self::LVT, self::T => $class === self::T,
+            default => false,
+        };
+    }
+
+    /**
+     * GB9 to GB13: whether the code point joins the cluster before it by what it is or by what came before.
+     */
+    private function joinsCluster(int $traits, int $class): bool
+    {
+        return match (true) {
+            // GB9, GB9a, GB9b.
+            $class === self::EXTEND, $class === self::ZWJ, $class === self::SPACING_MARK, $this->before === self::PREPEND => true,
+            $this->isLinked && ($traits & self::CONSONANT) !== 0 => true,
+            $this->before === self::ZWJ && $this->isJoinedPictographic => ($traits & self::PICTOGRAPHIC) !== 0,
+            // GB12, GB13: regional indicators pair from the start of their run.
+            default => $class === self::REGIONAL_INDICATOR && $this->indicators % 2 === 1,
+        };
+    }
+
+    private function advance(int $traits, int $class): void
+    {
+        $isLinker = ($traits & self::LINKER) !== 0;
+        if ($isLinker || ($traits & self::EXTENDER) === 0) {
+            $this->isLinked = $isLinker;
         }
-        if ($cp >= 0x11A8 && $cp <= 0x11FF) {
-            return ($last >= 0x1160 && $last <= 0x11FF) || $isSyllable;
+        $this->isJoinedPictographic = $this->isPictographic;
+        if ($class !== self::EXTEND) {
+            $this->isPictographic = ($traits & self::PICTOGRAPHIC) !== 0;
+        }
+        $this->indicators = $class === self::REGIONAL_INDICATOR ? $this->indicators + 1 : 0;
+        $this->before = $class;
+    }
+
+    /**
+     * The value of a code point in a sorted table of ranges: the third number of its range, 1 where a range has two, 0
+     * outside of them.
+     *
+     * @param list<int> $ranges
+     * @param int $code
+     * @param int $stride
+     *
+     * @return int
+     */
+    private function property(array $ranges, int $code, int $stride = 2): int
+    {
+        $low = 0;
+        $high = intdiv(count($ranges), $stride) - 1;
+        while ($low <= $high) {
+            $middle = ($low + $high) >> 1;
+            $offset = $middle * $stride;
+            if ($code < $ranges[$offset]) {
+                $high = $middle - 1;
+            } elseif ($code > $ranges[$offset + 1]) {
+                $low = $middle + 1;
+            } else {
+                return $stride === 3 ? $ranges[$offset + 2] : 1;
+            }
         }
 
-        return $last >= 0x1100 && $last <= 0x115F && (($cp >= 0x1100 && $cp <= 0x115F) || ($cp >= 0xAC00 && $cp <= 0xD7A3));
+        return 0;
     }
 }

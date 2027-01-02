@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-119: a cluster counts once. PHP 8.2 and 8.3, and a PHP without `ext-intl`, find the clusters without ICU.
+ * C2-W-119: a cluster counts once, by Unicode 18.0.0 and not by the ICU of the host.
  */
 final class ClusterWidthTest extends TestCase
 {
@@ -33,6 +33,10 @@ final class ClusterWidthTest extends TestCase
             'a heart on fire' => ["\u{2764}\u{FE0F}\u{200D}\u{1F525}", 2],
             'a pirate flag' => ["\u{1F3F4}\u{200D}\u{2620}\u{FE0F}", 2],
             'two flags' => ["\u{1F1E9}\u{1F1EA}\u{1F1EB}\u{1F1F7}", 2],
+            'a wide sign of Unicode 16' => ["\u{2630}", 2],
+            'an emoji of Unicode 16' => ["\u{1FAC6}", 2],
+            'an Indic conjunct' => ["\u{915}\u{94D}\u{937}", 1],
+            'a line ending' => ["\r\n", 1],
             'two wide letters' => ["\u{5024}\u{5024}", 4],
         ];
     }

@@ -14,7 +14,6 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
-use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
@@ -26,7 +25,6 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\FigureGroup;
 use MarkupCarve\Carve\Ast\Node\Footnote;
-use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Highlight;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
@@ -58,7 +56,6 @@ use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Underline;
-use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Html\Typed\TypedCopyCarriers;
@@ -630,19 +627,22 @@ final class TypedMarkdownSnippets
         $copy = $this->copy($use);
         $placed = match (true) {
             $copy === null => [new Text(Syntax::spelling($use->name), pos: $use->pos)],
-            $copy->attrs === null && !$copy->wrapped => $copy->children,
-            default => [new Span($copy->children, attrs: $copy->attrs)],
+            $copy->isBare() && !$copy->wrapped => $copy->children,
+            default => [new Span($copy->children, attrs: $copy->attrs, dir: $copy->dir, lang: $copy->lang)],
         };
         $this->origins?->place($placed, $copy === null ? $this->origins->originOf($use) : $copy->origin);
         if ($copy !== null && $copy->number > 0 && count($placed) === 1) {
             $this->hold($placed[0], $copy, $use, true);
+        }
+        if ($copy !== null && $copy->attrs === null && !$copy->isBare()) {
+            ($this->carriers ??= new TypedCopyCarriers())->wrap($placed[0]);
         }
         if ($copy === null) {
             $source = $this->captions->source($use);
             $this->refuse($placed[0], $source, $use);
         }
         $this->captions->remember($use, $placed, $copy === null, $this->origins, $this->copyFiles);
-        if ($copy === null || $copy->attrs !== null || $copy->wrapped) {
+        if ($copy === null || !$copy->isBare() || $copy->wrapped) {
             $this->standIns->set($placed[0], $this->standIns->of($use));
         }
 
@@ -657,7 +657,7 @@ final class TypedMarkdownSnippets
         $copy = $this->copy($use);
         $placed = $copy === null
             ? new Paragraph([new Text(Syntax::spelling($use->name), pos: $use->pos)], pos: $use->pos)
-            : new Paragraph($copy->children, attrs: $copy->attrs, pos: $use->pos);
+            : new Paragraph($copy->children, attrs: $copy->attrs, pos: $use->pos, dir: $copy->dir, lang: $copy->lang);
         $this->origins?->place([$placed], $copy === null ? $this->origins->originOf($use) : $copy->origin);
         if ($copy !== null && $copy->number > 0) {
             $this->hold($placed, $copy, $use, false);
@@ -697,10 +697,12 @@ final class TypedMarkdownSnippets
         }
         $attrs = $definition->attrs === null ? null : new Attributes(null, $definition->attrs->classes, $definition->attrs->keyValues);
         $inline = $use->mode !== SnippetMode::Block;
-        $carrier = $inline && $attrs === null && $this->roundtrip
-            && !(count($definition->children) === 1 && $this->rendersAsOne($definition->children[0]));
-        $wraps = !$inline || $attrs !== null || $carrier;
-        $bytes = $wraps ? strlen($inline ? 'span' : 'paragraph') + $this->copier->attrsBytes($attrs) : 0;
+        $isBare = $attrs === null && $definition->lang === null && $definition->dir === null;
+        $carrier = $inline && $isBare && $this->roundtrip
+            && !(count($definition->children) === 1 && $this->copier->rendersAsOne($definition->children[0]));
+        $wraps = !$inline || !$isBare || $carrier;
+        $bytes = $wraps ? strlen($inline ? 'span' : 'paragraph') + $this->copier->attrsBytes($attrs)
+            + strlen($definition->lang ?? '') + strlen($definition->dir->value ?? '') : 0;
         $copy = $this->admittedCopy($definition, $wraps ? 1 : 0, $bytes);
         if ($copy === null) {
             $this->refused++;
@@ -721,7 +723,7 @@ final class TypedMarkdownSnippets
             ($this->carriers ??= new TypedCopyCarriers())->mark($children, $n);
         }
 
-        return new TypedSnippetCopy($children, $attrs, $origin, $carrier, $n);
+        return new TypedSnippetCopy($children, $attrs, $origin, $carrier, $n, $definition->lang, $definition->dir);
     }
 
     /**
@@ -771,30 +773,5 @@ final class TypedMarkdownSnippets
             count($this->stack) + 1 > $this->depth => 'snippet-depth',
             default => '',
         };
-    }
-
-    /**
-     * Expander::rendersAsOne(): an element that takes the carriers itself, a link only where no note mark moves out
-     * behind it.
-     */
-    private function rendersAsOne(InlineContent $node): bool
-    {
-        if (
-            $node instanceof Emphasis || $node instanceof Strong || $node instanceof Underline || $node instanceof Strike
-            || $node instanceof Highlight || $node instanceof Superscript || $node instanceof Subscript
-            || $node instanceof Insert || $node instanceof Delete || $node instanceof Span || $node instanceof Code
-        ) {
-            return true;
-        }
-        if (!$node instanceof Link) {
-            return false;
-        }
-        foreach ((new NodeWalker($node))->walk() as $kid) {
-            if ($kid instanceof FootnoteRef || $kid instanceof InlineFootnote || $kid instanceof SnippetUse) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }
