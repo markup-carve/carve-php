@@ -66,7 +66,7 @@ final class TypedExportColumns
     }
 
     /**
-     * Resolver::headMarks(): the alignment of each header cell in the head, at the grid column it starts in.
+     * Resolver::headMarks(): the alignment of each head cell that is no span mark, at the grid column it starts in.
      */
     private function headMarks(Table $table): void
     {
@@ -78,7 +78,7 @@ final class TypedExportColumns
                 continue;
             }
             foreach ($row->cells as $column => $cell) {
-                if ($cell === null || isset($seen[$cell]) || !$cell->header) {
+                if ($cell === null || isset($seen[$cell]) || $cell->span !== null) {
                     continue;
                 }
                 $seen[$cell] = true;

@@ -29,10 +29,10 @@ final class Alignments
         foreach (['align', 'valign'] as $axis) {
             $marks = [];
             $hasHead = false;
-            foreach ($cells as [$g, $r, $c, $column, $head, $isMark]) {
+            foreach ($cells as [$g, $r, $c, $column, $head]) {
                 $hasHead = $hasHead || $head;
                 $alignment = $groups[$g][$r][$c][$axis] ?? null;
-                if ($isMark && is_string($alignment)) {
+                if ($head && is_string($alignment)) {
                     $marks[$column] = $alignment;
                 }
             }
@@ -146,13 +146,12 @@ final class Alignments
 
     /**
      * The cells of the table with the column each starts in, as a render places them (C2-H-056). `$freeAt` holds, per
-     * column, the first row of the group that a row span from above no longer covers. Only a header cell in the
-     * head gives its column a mark (C2-B-213), which the last entry tells.
+     * column, the first row of the group that a row span from above no longer covers.
      *
      * @param array<array<string, mixed>> $groupNodes
      * @param array<int, array<int, array<array<string, mixed>>>> $groups
      *
-     * @return array<array{0: int, 1: int, 2: int, 3: int, 4: bool, 5: bool}>
+     * @return array<array{0: int, 1: int, 2: int, 3: int, 4: bool}>
      */
     private static function placed(array $groupNodes, array $groups): array
     {
@@ -166,7 +165,7 @@ final class Alignments
                     while (($freeAt[$column] ?? 0) > $r) {
                         $column++;
                     }
-                    $out[] = [$g, $r, $c, $column, $head, $head && ($cell['header'] ?? false) === true];
+                    $out[] = [$g, $r, $c, $column, $head];
                     $span = J::int($cell, 'colspan') ?? 1;
                     $end = $r + (J::int($cell, 'rowspan') ?? 1);
                     for ($more = 0; $more < $span; $more++) {

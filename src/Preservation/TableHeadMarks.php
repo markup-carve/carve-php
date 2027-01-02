@@ -17,7 +17,7 @@ use MarkupCarve\Carve\Export\Typed\TypedTableSlots;
 final class TableHeadMarks
 {
     /**
-     * The `align` mark of the last header cell in the head that starts in each column and has one.
+     * The `align` mark of the last head cell that starts in each column and has one.
      *
      * @var array<int, string>
      */
@@ -36,9 +36,6 @@ final class TableHeadMarks
         $align = [];
         $valign = [];
         foreach ($grid->headCells() as [$cell, $column]) {
-            if (!$cell->header) {
-                continue;
-            }
             if ($cell->align !== null) {
                 $align[$column] = $cell->align->value;
             }

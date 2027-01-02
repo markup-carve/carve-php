@@ -78,11 +78,4 @@ final class MarkdownTableAlignment7249Test extends TestCase
         self::assertSame("| City | Revenue |\n| --- | --- |\n| Paris | 12 |\n", $result->output);
         self::assertSame(['table-header-cell-demoted'], $result->codes());
     }
-
-    public function testADataCellInTheHeadGivesItsColumnNoAlignment(): void
-    {
-        $tree = Carve::parse("{header-rows=2}\n|={>v} Price |\n|{<^} USD |\n| 42 |\n");
-
-        self::assertSame("| Price |\n| ---: |\n| USD |\n| 42 |\n", Carve::writeTo('markdown', $tree));
-    }
 }

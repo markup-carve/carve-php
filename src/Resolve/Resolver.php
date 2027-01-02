@@ -677,16 +677,12 @@ final class Resolver
                 continue;
             }
             foreach ($row->children ?? [] as $cell) {
-                // C2-B-213: a data cell in the head keeps its marks to itself.
-                if (($cell->f['header'] ?? false) !== true) {
-                    continue;
-                }
                 $align = $cell->f['align'] ?? null;
-                if (is_string($align)) {
+                if (is_string($align) && !isset($cell->f['span'])) {
                     $marks[$grid->column[spl_object_id($cell)] ?? 0] = $align;
                 }
                 $valign = $cell->f['valign'] ?? null;
-                if (is_string($valign)) {
+                if (is_string($valign) && !isset($cell->f['span'])) {
                     $verticalMarks[$grid->column[spl_object_id($cell)] ?? 0] = $valign;
                 }
             }

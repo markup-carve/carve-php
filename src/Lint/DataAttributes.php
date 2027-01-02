@@ -462,7 +462,7 @@ final class DataAttributes
     }
 
     /**
-     * Compare the last mark of a header cell in the head on each axis at the grid column where the cell starts.
+     * Compare the last head mark on each axis at the grid column where the cell starts.
      *
      * @return array{0: string, 1: string}
      */
@@ -477,7 +477,7 @@ final class DataAttributes
             }
             foreach ($group->children as $row) {
                 foreach (Support::kids($row) as $at => $cell) {
-                    if (!$cell instanceof TableCell || !$cell->header) {
+                    if (!$cell instanceof TableCell || $cell->span !== null) {
                         continue;
                     }
                     $horizontal[$at] = $cell->align ?? $horizontal[$at] ?? null;
