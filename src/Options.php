@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Option\Includes;
 use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\OptionDefault;
 use MarkupCarve\Carve\Option\OptionSelection;
+use MarkupCarve\Carve\Option\Platform;
 use MarkupCarve\Carve\Option\Renderers;
 use MarkupCarve\Carve\Option\RenderMode;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -315,7 +316,7 @@ final readonly class Options extends OptionSelection
         $this->extensions = $extensions === OptionDefault::Unset ? [] : $this->definitionsOf($extensions);
         $this->headingIds = $headingIds === OptionDefault::Unset ? HeadingIds::KeepCase : $headingIds;
         $this->includes = $includes === OptionDefault::Unset ? null : $includes;
-        $this->platforms = $platforms === OptionDefault::Unset ? [] : $platforms;
+        $this->platforms = $platforms === OptionDefault::Unset ? [] : $this->platformList($platforms);
         $this->rules = $rules === OptionDefault::Unset ? [] : $this->ruleStates($rules instanceof Rules ? $rules->byId : $rules);
         $this->upgrade = $upgrade === OptionDefault::Unset ? false : $upgrade;
     }
@@ -704,6 +705,25 @@ final readonly class Options extends OptionSelection
                 throw new CarveOptionError('rules', 'invalid rule ' . $name);
             }
             $out[(string)$name] = $state;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The list type is not checked at run time.
+     *
+     * @param array<\MarkupCarve\Carve\Option\Platform|string> $platforms
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return list<\MarkupCarve\Carve\Option\Platform>
+     */
+    private function platformList(array $platforms): array
+    {
+        $out = [];
+        foreach ($platforms as $platform) {
+            $out[] = $platform instanceof Platform ? $platform : throw new CarveOptionError('platforms', 'not a list of platforms');
         }
 
         return $out;

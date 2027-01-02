@@ -27,6 +27,8 @@ final class OutputFile
      */
     private array $withoutProduct = [];
 
+    private bool $isInput = false;
+
     private int $current = 0;
 
     private readonly WriteTarget $target;
@@ -44,6 +46,7 @@ final class OutputFile
         foreach (array_values($inputs) as $index => $input) {
             if ($input->isFileOf($file, $in)) {
                 $this->withoutProduct[$index] = true;
+                $this->isInput = true;
             }
         }
     }
@@ -69,6 +72,37 @@ final class OutputFile
             throw $this->unwritable();
         }
         unset($this->withoutProduct[$this->current]);
+    }
+
+    /**
+     * This output where an include of the command may have read the file it replaces. An input may be replaced also where
+     * it is included, and an open stream is no file here, wherever the shell sends it (C2-T-015).
+     */
+    public function overAnInclude(string $command): ?self
+    {
+        $file = new FilePath($this->path, 'php://stdout');
+        $isOpen = $file->isStream() || str_starts_with($file->writable(), 'php://fd/');
+
+        return $command === 'fmt' || $this->isInput || $isOpen || $file->file() === null ? null : $this;
+    }
+
+    /**
+     * Drops every product where this output is one of the files.
+     *
+     * @param array<string> $included The files that the includes of an input read.
+     *
+     * @throws \MarkupCarve\Carve\Cli\UsageError
+     */
+    public function refuse(array $included): void
+    {
+        $file = new FilePath($this->path);
+        foreach (array_unique($included) as $path) {
+            if ($file->isFileOf(new FilePath($path))) {
+                $this->products = null;
+
+                throw new UsageError('--output names an included file: ' . $this->path);
+            }
+        }
     }
 
     /**

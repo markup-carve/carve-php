@@ -471,10 +471,11 @@ trait CommandOutput
      *
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @param string $file
+     * @param \MarkupCarve\Carve\Cli\IncludedFiles|null $read Notes the files the includes read.
      *
      * @return array<string, mixed>
      */
-    private static function includes(array $parsed, string $file): array
+    private static function includes(array $parsed, string $file, ?IncludedFiles $read = null): array
     {
         $canonical = self::root($parsed, $file);
         if ($canonical === null) {
@@ -485,7 +486,9 @@ trait CommandOutput
         $inside = $entry !== false && ($entry === $canonical || str_starts_with($entry, $canonical . '/'));
         $id = $entry === false ? null : ($inside ? ltrim(substr($entry, strlen($canonical)), '/') : $entry);
 
-        return ['includes' => ['resolver' => ArrayFileResolver::closure($canonical), 'file' => $id]];
+        $resolver = ArrayFileResolver::closure($canonical);
+
+        return ['includes' => ['resolver' => $read?->recording($resolver) ?? $resolver, 'file' => $id]];
     }
 
     /**

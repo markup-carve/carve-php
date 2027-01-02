@@ -24,6 +24,21 @@ final class LinkPolicy
     private const EMAIL = '[a-zA-Z0-9._%+-]{1,64}@(?:[a-zA-Z0-9-]{1,63}\.)+[a-zA-Z]{2,63}';
 
     /**
+     * A pair of parentheses in a URL, which can hold one more level.
+     *
+     * @var string
+     */
+    private const URL_PARENS = '\([^\s<>\[\](){}]*+(?:\([^\s<>\[\](){}]*+\)[^\s<>\[\](){}]*+)*+\)';
+
+    /**
+     * The rest of a URL: it ends before sentence punctuation and before a parenthesis without its partner.
+     *
+     * @var string
+     */
+    private const URL_TAIL = '(?:[^\s<>\[\](){}.,;:!?\'"]++|' . self::URL_PARENS
+        . '|[.,;:!?\'"]++(?=[^\s<>\[\](){}]|' . self::URL_PARENS . '))++';
+
+    /**
      * @var array<string>
      */
     private array $denied;
@@ -384,10 +399,10 @@ final class LinkPolicy
         $urlSchemes = array_map(static fn (string $s): string => preg_quote($s, '/'), $urlSchemes);
         $parts = [];
         if ($urlSchemes !== []) {
-            $parts[] = '(?<![\p{L}\p{N}])(?:' . implode('|', $urlSchemes) . '):\/\/[^\s<>\[\](){}]*[^\s<>\[\](){}.,;:!?\'"]';
+            $parts[] = '(?<![\p{L}\p{N}])(?:' . implode('|', $urlSchemes) . '):\/\/' . self::URL_TAIL;
         }
         if (in_array('mailto', $schemes, true)) {
-            $parts[] = '(?<![\p{L}\p{N}._%+-])(?:mailto:)?' . self::EMAIL;
+            $parts[] = '(?<![\p{L}\p{N}._%+-])(?:mailto:' . self::EMAIL . '(?:\?' . self::URL_TAIL . ')?|' . self::EMAIL . ')';
         }
 
         return $parts === [] ? null : '/' . implode('|', $parts) . '/iu';
