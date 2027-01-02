@@ -227,9 +227,13 @@ final class TypedContainers
         $children = $this->inline->snippets?->paragraphs($blocks) ?? $blocks;
         $visible = array_values(array_filter($children, $this->r->visible(...)));
         if ($visible === []) {
+            $this->r->loseNoteNames($blocks);
+
             return $this->r->pad($depth) . $open . '</dd>';
         }
         if (count($visible) === 1 && $this->r->leadParagraph($visible[0])) {
+            $this->r->loseNoteNames($blocks);
+
             return $this->r->pad($depth) . $open . $this->r->lead($visible[0], 0, $this->r->bareReadsBack($visible[0])) . '</dd>';
         }
         if (count($visible) === 1 && $this->r->degrade?->degrades($visible[0]) === true) {

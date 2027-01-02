@@ -32,6 +32,8 @@ final class FlattenDefinitions9042Test extends TestCase
      * @var array<string, string>
      */
     private const FILES = [
+        'def.crv' => "[k]: /u\n",
+        'empty.crv' => '',
         'title1.crv' => "::: list-table \"t[^n]\"\n- - a\n:::\n\n[^n]: one\n",
         'title2.crv' => "::: list-table \"t[^n]\"\n- - a\n:::\n\n[^n]: two\n",
         'a.crv' => "hi[^n]\n\n[^n]: note\n",
@@ -152,9 +154,6 @@ final class FlattenDefinitions9042Test extends TestCase
     #[DataProvider('emptied')]
     public function testABodyThatHeldNothingElseKeepsAnEmptyComment(string $source, string $expected): void
     {
-        file_put_contents($this->dir . '/def.crv', "[k]: /u\n");
-        file_put_contents($this->dir . '/empty.crv', '');
-
         self::assertSame([0, $expected, ''], $this->flatten($source));
     }
 

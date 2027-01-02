@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Generator;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
@@ -73,7 +74,7 @@ final class TypedTaskItems
     {
         $label = [];
         $otherContent = false;
-        foreach ($this->r->expanded($item->children) as $child) {
+        foreach ($this->blocks($item->children) as $child) {
             if ($child instanceof Paragraph || $child instanceof Heading) {
                 $label[] = $this->inline->plain->of($child->children);
                 $otherContent = true;
@@ -100,6 +101,25 @@ final class TypedTaskItems
         $this->r->taskLabels->record($item, $text);
 
         return $text;
+    }
+
+    /**
+     * C2-N-075: the blocks with each expanded include read as its children. The name does not depend on the profile, so an
+     * include that the profile degrades counts too.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
+     *
+     * @return \Generator<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private function blocks(array $nodes): Generator
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof IncludeNode && $node->children !== null) {
+                yield from $this->blocks($node->children);
+            } else {
+                yield $node;
+            }
+        }
     }
 
     /**

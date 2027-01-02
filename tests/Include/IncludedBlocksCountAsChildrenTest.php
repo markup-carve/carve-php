@@ -22,7 +22,15 @@ final class IncludedBlocksCountAsChildrenTest extends TestCase
     /**
      * @var array<string, string>
      */
-    private const FILES = ['text.crv' => "x\n", 'note.crv' => "do it[^q]\n\n[^q]: n\n", 'only.crv' => "[^q]: n\n"];
+    private const FILES = [
+
+        'text.crv' => "x\n",
+        'note.crv' => "do it[^q]\n\n[^q]: n\n",
+        'only.crv' => "[^q]: n\n",
+        'raw.crv' => "{data-carve-raw=x}\n[^q]: n\n",
+        'rawtext.crv' => "x\n\n{data-carve-raw=x}\n[^q]: n\n",
+        'inner.crv' => "inner\n",
+    ];
 
     public function testADescriptionWritesAnIncludedParagraphBare(): void
     {
@@ -38,6 +46,10 @@ final class IncludedBlocksCountAsChildrenTest extends TestCase
         return [
             'text with a note' => ["- [x] {{ note.crv }}\n", 'do it'],
             'text with a note in a quote' => ["- [x] > {{ note.crv }}\n", 'do it'],
+            'text beside its own' => ["- [x] me\n\n  {{ inner.crv }}\n", 'me inner'],
+            'a snippet that uses itself' => [
+                "- [x] {{ \$a }}\n\n{\$a}: One {{ \$b }}\n\n{\$b}: Two {{ \$a }}\n", 'One Two {{ $a }}',
+            ],
             'a note only' => ["- [x] {{ only.crv }}\n", 'Task'],
         ];
     }
@@ -45,12 +57,24 @@ final class IncludedBlocksCountAsChildrenTest extends TestCase
     #[DataProvider('tasks')]
     public function testAnIncludedNoteGivesATaskItemNoName(string $source, string $name): void
     {
-        foreach ([RenderProfile::Full, RenderProfile::Comment] as $profile) {
+        foreach ([RenderProfile::Full, RenderProfile::Comment, RenderProfile::Minimal] as $profile) {
             self::assertStringContainsString('aria-label="' . $name . '"', Carve::render($source, self::options($profile)));
         }
         $options = self::options();
         $diff = Carve::renderDiff(Carve::parse($source, $options), Carve::parse($source . "\nb\n", $options), $options);
         self::assertStringContainsString('aria-label="' . $name . '"', $diff);
+    }
+
+    /**
+     * C2-H-116: the note is not written in the description, and its reserved name is still reported.
+     */
+    public function testAnIncludedNoteInADescriptionReportsItsReservedName(): void
+    {
+        foreach (['raw.crv', 'rawtext.crv'] as $file) {
+            $result = Carve::renderWithDiagnostics(":: T\n: {{ " . $file . " }}\n", self::options());
+            $codes = array_map(static fn ($entry) => (string)$entry->code->value, $result->diagnostics);
+            self::assertSame(['carrier-attribute-dropped'], $codes, $file);
+        }
     }
 
     private static function options(RenderProfile $profile = RenderProfile::Full): Options
