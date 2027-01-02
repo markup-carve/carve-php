@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Lint\Snippets;
@@ -712,5 +714,59 @@ JSON;
     private static function codes(array $diagnostics): array
     {
         return array_map(static fn (Diagnostic $entry): string => $entry->code->value, $diagnostics);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function includedInContainers(): iterable
+    {
+        foreach (
+            [
+                '- {{ a }}',
+                '> {{ a }}',
+                ":: T\n: {{ a }}",
+                '- [ ] {{ a }}',
+                '> - {{ a }}',
+                "::: note\n{{ a }}\n:::",
+                '[^n]: {{ a }}',
+            ] as $block
+        ) {
+            yield $block => [$block . "\n\nEnd\n", '{$v}: *a* b'];
+        }
+
+        yield 'one run in tree order' => [
+            "- {{ two }}\n- {{ a }}\n\n{\$x}: 4\n\nEnd\n",
+            "{\$v}: 1\n\n{\$w}: 2\n\n{\$v}: *a* b\n\n{\$x}: 4",
+        ];
+
+        yield 'an include in an include' => ["> {{ text }}\n\nEnd\n", "{\$v}: 3\n\n{\$v}: *a* b"];
+        yield 'an extension and its fallback' => ["::: details \"T\"\n{{ a }}\n:::\n\nEnd\n", '{$v}: *a* b'];
+    }
+
+    /**
+     * C2-H-216, C2-H-187: the definitions of an include in a container stand in a template behind the outermost block.
+     */
+    #[DataProvider('includedInContainers')]
+    public function testDefinitionsOfAnIncludeInAContainer(string $source, string $run): void
+    {
+        $files = [
+            'a' => "{\$v}: *a* b\n",
+            'two' => "{\$v}: 1\n\n{\$w}: 2\n",
+            'text' => "Text {{ \$v }}\n\n{\$v}: 3\n\n{{ a }}\n",
+        ];
+        $resolver = static fn (array $request): array => ['id' => $request['path'], 'text' => $files[$request['path']]];
+        $options = [
+            'roundtrip' => true,
+            'extensions' => [Details::bundle()],
+            'includes' => ['resolver' => $resolver],
+        ];
+        $template = '<template data-carve-snippets data-carve-snippet-scope="include">' . $run . "</template>\n<p>End</p>";
+        foreach ([Engine::render($source, $options), Engine::renderWithDiagnostics($source, $options)->html] as $html) {
+            self::assertStringContainsString($template, $html);
+            self::assertSame(1, substr_count($html, '<template'));
+        }
+        self::assertStringNotContainsString('data-carve-snippet-scope', Engine::render($source, ['profile' => 'minimal'] + $options));
+        self::assertStringNotContainsString('<template', Engine::render($source, ['roundtrip' => false] + $options));
     }
 }

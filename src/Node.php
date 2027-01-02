@@ -190,6 +190,18 @@ final class Node
         return $caption instanceof self ? $caption : null;
     }
 
+    /**
+     * The caption that a degraded block writes behind its text. C2-N-074: that of an expanded include is its child's.
+     *
+     * @return self|null
+     */
+    public function degradedCaption(): ?self
+    {
+        $expanded = $this->kind === NodeType::IncludeNode && $this->children !== null;
+
+        return $expanded || $this->kind === NodeType::DefinitionList ? null : $this->caption();
+    }
+
     public function titleNode(): ?self
     {
         $title = $this->f['title'] ?? null;

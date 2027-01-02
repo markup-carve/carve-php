@@ -565,7 +565,8 @@ final class TypedFindings
 
     private function footnoteMarker(Frame $frame): ?ByteRange
     {
-        $start = $frame->start;
+        // C2-B-085: the marker stands behind the attribute lines of the definition.
+        $start = max($frame->start, $frame->own);
         if ($start < 0) {
             return null;
         }

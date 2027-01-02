@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Option\Includes;
 use MarkupCarve\Carve\Options;
@@ -58,5 +59,51 @@ final class SectionDuplicates8736Test extends TestCase
     private function line(string $file, Diagnostic $entry): int
     {
         return substr_count($file, "\n", 0, $entry->range->startOffset ?? 0) + 1;
+    }
+
+    /**
+     * @return iterable<string, array{string, list<array{string, string|null, int}>}>
+     */
+    public static function unclosed(): iterable
+    {
+        $path = '/children/0/children/0/children/1';
+
+        yield 'behind the section' => ["> {{ f.crv #T }}\n", []];
+        yield 'in the section' => ["> {{ f.crv #Bad }}\n", [['unclosed-code-fence', $path, 18]]];
+        yield 'in one section of two' => [
+            "- {{ f.crv #T }}\n\n> {{ f.crv #Bad }}\n",
+            [['unclosed-code-fence', '/children/1/children/0/children/1', 18]],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param list<array{string, string|null, int}> $expected
+     */
+    #[DataProvider('unclosed')]
+    public function testAFenceWithoutACloserCountsInItsSectionOnly(string $source, array $expected): void
+    {
+        $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse("= T\n\npara\n\n= Bad\n\n```js\ncode", 'f.crv'));
+        $found = array_map(
+            static fn (Diagnostic $entry): array => [$entry->code->value, $entry->path, $entry->range->startOffset ?? -1],
+            Carve::lint($source, new Options(includes: $includes)),
+        );
+
+        self::assertSame($expected, $found);
+    }
+
+    public function testTheRangeOfAFootnoteBehindAttributeLinesIsItsMarker(): void
+    {
+        $source = "x[^n]\n\n[^n]: a\n\n{.k}\n{.l}\n[^n]: b\n";
+        $found = [
+            ...Carve::lint($source),
+            ...Carve::renderWithDiagnostics($source)->diagnostics,
+            ...Engine::parseWithDiagnostics($source)->diagnostics,
+        ];
+
+        self::assertCount(3, $found);
+        foreach ($found as $entry) {
+            self::assertSame([26, 31], [$entry->range?->startOffset, $entry->range?->endOffset]);
+        }
     }
 }

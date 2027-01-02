@@ -97,6 +97,7 @@ final class NodeFactory
                 return $this->container(NodeType::DefinitionDescription, $f);
             case Frame::FOOTNOTE:
                 $node = $this->container(NodeType::Footnote, $f);
+                $node->ownStart = $f->own;
                 $node->f['key'] = self::v($f->value);
                 $node->f['namespace'] = 'footnote';
 

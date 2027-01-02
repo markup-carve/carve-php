@@ -56,4 +56,17 @@ final class UnexpandedCaption7650Test extends TestCase
             Carve::render("> {{ a.txt @code }}\n> ^ {%c%}\n"),
         );
     }
+
+    public function testTheCaptionOfAnExpandedIncludeIsNotWritten(): void
+    {
+        $source = "{{ a.txt @code:txt }}\n^ Example: *read* this.\n";
+        $options = ['includes' => ['resolver' => static fn (): array => ['id' => 'a.txt', 'text' => "a\n"]]];
+        foreach (['minimal', 'comment'] as $profile) {
+            $given = $options + ['profile' => $profile];
+            self::assertSame('<p>{{ a.txt @code:txt }}</p>', Engine::render($source, $given));
+            self::assertSame('<p>{{ a.txt @code:txt }}</p>', Engine::renderWithDiagnostics($source, $given)->html);
+        }
+        $inNote = Engine::render("::: note\n" . $source . ":::\n", $options + ['profile' => 'minimal']);
+        self::assertSame('<p>{{ a.txt @code:txt }}</p>', $inNote);
+    }
 }

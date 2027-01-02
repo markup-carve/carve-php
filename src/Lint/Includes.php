@@ -422,9 +422,13 @@ final class Includes
         if ($entry->file === null || $entry->range === null) {
             return true;
         }
+        if ($entry->path === null) {
+            // C2-N-086: a block of an included file without a place in the tree is one its section left out.
+            return false;
+        }
         $deepest = null;
         foreach ($this->parts as $at) {
-            if (str_starts_with((string)$entry->path, $at[0]) && ($deepest === null || strlen($at[0]) > strlen($deepest[0]))) {
+            if (str_starts_with($entry->path, $at[0]) && ($deepest === null || strlen($at[0]) > strlen($deepest[0]))) {
                 $deepest = $at;
             }
         }

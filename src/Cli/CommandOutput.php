@@ -16,6 +16,7 @@ use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\EngineReplay;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\RenderFacts;
 use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Html\Typed\DiagnosedRender;
@@ -390,7 +391,7 @@ trait CommandOutput
         $result = Carve::parseWithDiagnostics($source, (new CliOptions($unclaimed, CliOptions::PARSE))->options);
         $unresolved = array_values(array_filter(
             $result->diagnostics,
-            static fn (Diagnostic $d): bool => str_starts_with($d->code->value, 'include-'),
+            static fn (Diagnostic $d): bool => isset(Tables::INCLUDE_CAUSE_CODES[$d->code->value]),
         ));
         if ($unresolved !== []) {
             $err->fail('include-unresolved', "{$display}: include did not expand");

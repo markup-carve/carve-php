@@ -33,6 +33,7 @@ final class FlattenDefinitions9042Test extends TestCase
      */
     private const FILES = [
         'def.crv' => "[k]: /u\n",
+        'head.crv' => "= H\n",
         'empty.crv' => '',
         'title1.crv' => "::: list-table \"t[^n]\"\n- - a\n:::\n\n[^n]: one\n",
         'title2.crv' => "::: list-table \"t[^n]\"\n- - a\n:::\n\n[^n]: two\n",
@@ -128,6 +129,7 @@ final class FlattenDefinitions9042Test extends TestCase
                 "x\n\n{{ all.crv }}\n\ny\n",
                 "x\n\n[t][k] w[^n]\n" . $note . "\nAB\n\n*[AB]: Expansion\n\n[k]: /u\n\n{\$v}: one\n\ny\n",
             ],
+            'a heading that the shift clamps' => ["{{ head.crv @shift:-1 }}\n", "= H\n"],
             'included divs count for the run around them' => [
                 "::: q\n{{ div.crv }}\n:::\n",
                 ":::: q\n::: a\nx[^d]\n:::\n::::\n\n[^d]: note\n",

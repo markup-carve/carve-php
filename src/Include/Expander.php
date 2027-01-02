@@ -537,6 +537,7 @@ final class Expander
             if ($node->start >= 0) {
                 $node->start += $delta;
                 $node->end += $delta;
+                $node->ownStart += $node->ownStart >= 0 ? $delta : 0;
             }
             $attrs = $node->f['attrs'] ?? null;
             if ($attrs instanceof Attrs && $attrs->idRange !== null) {
