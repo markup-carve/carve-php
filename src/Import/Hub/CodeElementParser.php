@@ -20,7 +20,8 @@ final class CodeElementParser implements InlineParserInterface
     /**
      * @var string
      */
-    private const ELEMENT = '<code>((?:[^\x00-\x1f\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7f]|&#[0-9]{1,7};|<!---->)++)<\/code>';
+    private const ELEMENT = '<code>((?:'
+        . '[^\x00\t\n\r\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7f]|<!---->&#10;<!---->|&#64;<!---->|&#[0-9]{1,7};)++)<\/code>';
 
     public function getMatchDefinition(): InlineParserMatch
     {

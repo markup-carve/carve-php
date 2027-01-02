@@ -47,24 +47,32 @@ final class TypedMarkdownSeams
     public function pass(InlineContent $node, string $before, ?InlineContent $previous): void
     {
         if (!$node instanceof Span || $this->nodes->attrs($node->attrs)?->exact('abbr') === null) {
-            $this->around = [substr($before, -16), $previous];
+            $this->around = [$before, $previous];
         }
     }
 
     /**
-     * `$out` in front of a link: a literal `!` at its end would turn the link into an image.
+     * Forgets what pass() told: the exporter of an extension may write none of the content.
      */
-    public function beforeLink(string $out): string
+    public function leave(): void
+    {
+        $this->around = ['', null];
+    }
+
+    /**
+     * Whether `$out` ends in a literal `!`, which would turn a link behind it into an image.
+     */
+    public function endsInBang(string $out): bool
     {
         if (!str_ends_with($out, '!')) {
-            return $out;
+            return false;
         }
         $slashes = 0;
         while (($out[-2 - $slashes] ?? '') === '\\') {
             $slashes++;
         }
 
-        return $slashes % 2 === 0 ? substr($out, 0, -1) . '\\!' : $out;
+        return $slashes % 2 === 0;
     }
 
     /**

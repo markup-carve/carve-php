@@ -191,19 +191,25 @@ final class TypedMarkdownInlines
                 continue;
             }
             $this->refused->report($node);
-            $before = $out === '' ? $outside : $out;
+            // Only the end: a second reference to the whole text would copy it for every inline.
+            $before = $out === '' ? $outside : substr($out, -16);
             if ($node instanceof Span || $node instanceof InlineExtension) {
                 $this->seams->pass($node, $before, $last);
             }
             $written = $this->verse && $node instanceof Text
                 ? $this->verseText($node, !$inside && $out === '') : $this->inlineAt($list, $at);
+            $this->seams->leave();
             if ($node instanceof HardBreak) {
                 $lastBreak = $written === "\\\n" ? strlen($out) : $lastBreak;
             } elseif ($before !== '' && $written !== '' && $before[-1] === $written[0] && strpbrk($written[0], '`*~') !== false) {
                 $written = $this->tildeSafe($node, $this->seamSafe($node, $written, $before, $last), $before);
             }
             $safe = $this->flankingSafe($node, $written, MarkdownSyntax::charBefore($before, strlen($before)), $list, $at + 1);
-            $out = str_starts_with($safe, '[') ? $this->seams->beforeLink($out) . $safe : $out . $safe;
+            if (str_starts_with($safe, '[') && $this->seams->endsInBang($out)) {
+                $out[-1] = '\\';
+                $out .= '!';
+            }
+            $out .= $safe;
             if ($safe !== '') {
                 $last = $this->seams->lastWritten($node) ?? $last;
             }

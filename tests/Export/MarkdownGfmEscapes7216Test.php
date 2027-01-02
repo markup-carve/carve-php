@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Test\Support\Linearity;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -93,12 +95,27 @@ final class MarkdownGfmEscapes7216Test extends TestCase
         self::assertSame($written, self::markdown($source));
     }
 
+    public function testALongParagraphExportsInLinearTime(): void
+    {
+        $export = static function (int $spans): callable {
+            $tree = Carve::parse(str_repeat(str_repeat('word ', 48) . '*b* ', $spans) . "\n");
+
+            return static fn () => (new MarkdownExporter())->export($tree);
+        };
+
+        self::assertLessThanOrEqual(Linearity::LIMIT, Linearity::excess($export(1000), $export(8000), 8, 1));
+    }
+
     public function testCodeElementsReadBackAsCode(): void
     {
         self::checkReadback("|= R |= M |\n| `a\\|b` `x \\| y` | c |");
         self::checkReadback("|= `X` |= `a@b\\|c` |\n| `a\\\\|b` | `X` `a\\|b` |");
         $import = static fn (string $input): string => Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source;
         self::assertSame("|= `X` |= `a\\|b` |\n", $import("| <code>X</code> | `a\\\\|b` |\n|-|-|\n"));
+        self::checkReadback("|= `a\\|b` |= `c\f\\|d` |");
+        foreach (['\<code>x</code>', '<code>x<!---->y</code>', '<code><!----></code>'] as $raw) {
+            self::assertStringContainsString('`</code>`{=html}', $import($raw . "\n"));
+        }
         self::assertSame("`x`{%%}`<br>`{=html}\n", $import("<code>x</code><br>\n"));
         self::assertSame(
             "`<code>`{=html}x{^2^}`</code>`{=html} `<code>`{=html}x`<br>`{=html}`</code>`{=html} `<code>`{=html}`</code>`{=html}\n",
@@ -112,6 +129,7 @@ final class MarkdownGfmEscapes7216Test extends TestCase
     public function testAFormulaIsWrittenAsItIs(): void
     {
         self::assertSame("\$x < y\$ \$a & b\$ \$a<{}b c>d\$\n", self::markdown('$`x < y` $`a & b` $`a<b c>d`'));
-        self::assertSame("\$a\n{}> b\n{}- c\n-d\$\n", self::markdown("\$`a\n> b\n- c\n-d`"));
+        self::assertSame("\$a % b\n{}> c > d\$\n", self::markdown("\$`a % b\n> c\n> d`"));
+        self::assertSame("\$a > b - c\n-d\$\n", self::markdown("\$`a\n> b\n- c\n-d`"));
     }
 }
