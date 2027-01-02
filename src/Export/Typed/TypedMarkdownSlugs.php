@@ -52,6 +52,7 @@ use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
+use MarkupCarve\Carve\Html\Typed\TypedNotes;
 use MarkupCarve\Carve\Resolve\GfmAnchors;
 
 /**
@@ -84,6 +85,14 @@ final class TypedMarkdownSlugs
     private array $used = [];
 
     /**
+     * The object ids of the footnotes that a reference reaches, also one in a part that Markdown does not write. Their
+     * headings keep their ids.
+     *
+     * @var array<int, true>
+     */
+    private array $owning = [];
+
+    /**
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownLeaves $leaves
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownNodes $nodes
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownListTable $listTables
@@ -109,7 +118,10 @@ final class TypedMarkdownSlugs
         $this->used = $labels->referenced ?? [];
         if ($scan->headingInNote) {
             // GFM numbers by the order on the page, which is not the order of the labels (C2-H-087).
-            $this->used = (new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, captionsLast: true))->referenced;
+            $this->used = (new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, pageOrder: $this->exporters))->referenced;
+            foreach ((new TypedNotes($doc))->notes as $note) {
+                $this->owning[spl_object_id($note)] = true;
+            }
         }
         $this->headings($doc->children, 0);
         $anchors = $this->anchors();
@@ -139,8 +151,8 @@ final class TypedMarkdownSlugs
                 $this->heading($child, $place, $resolves);
             } elseif ($child instanceof Footnote) {
                 $id = spl_object_id($child);
-                if (isset($this->used[$id])) {
-                    $this->headings($child->children, $id);
+                if (isset($this->used[$id]) || isset($this->owning[$id])) {
+                    $this->headings($child->children, isset($this->used[$id]) ? $id : null);
                 }
             } elseif ($child instanceof Paragraph) {
                 $this->captionHeadings($child->caption, $resolves);

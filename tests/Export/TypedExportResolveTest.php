@@ -100,7 +100,7 @@ final class TypedExportResolveTest extends TestCase
         return [
             'definition outside, use inside' => [
                 "{\$s}: out [k] HTML ![i][k]\n\n{{ inner.crv }}\n\n[k]: /top\n\n*[HTML]: Top\n",
-                "out [k](/top) <abbr title=\"Top\">HTML</abbr> ![i](/top) in inner.\n",
+                "out [k](/top) <abbr title=\"Top\">HTML</abbr> ![i](/top) in inner.\n\n[k]: /inner\n",
             ],
             'definition inside, use outside' => [
                 "{{ def.crv }}\n\n{{ \$s }} top.\n\n[k]: /top\n\n*[HTML]: Top\n",

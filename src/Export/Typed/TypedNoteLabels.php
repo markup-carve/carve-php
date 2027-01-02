@@ -117,14 +117,15 @@ final class TypedNoteLabels
      *   fallback of a list table.
      * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet copy
      *   (C2-N-092).
-     * @param bool $captionsLast Reads the caption of a list table behind its rows, where Markdown writes it.
+     * @param \MarkupCarve\Carve\Export\Typed\TypedExporters|null $pageOrder Set to read the references as Markdown writes
+     *   them: the caption of a list table behind its rows, and none in a long description or a registered extension.
      */
     public function __construct(
         private Document $doc,
         private TypedMarkdownNodes $nodes,
         private ?TypedMarkdownListTable $listTables,
         private ?TypedCopyFiles $copyFiles,
-        private bool $captionsLast = false,
+        private ?TypedExporters $pageOrder = null,
     ) {
         $this->walker = new NodeWalker($doc);
         $this->top = $this->file($doc->children, null);
@@ -318,7 +319,7 @@ final class TypedNoteLabels
 
     /**
      * The nodes below a node that the export writes, in source order; the caption of a list table comes first
-     * (C2-H-087), unless `$captionsLast` is set.
+     * (C2-H-087), unless `$pageOrder` is set.
      *
      * @return array<object>
      */
@@ -333,16 +334,15 @@ final class TypedNoteLabels
         if ($node instanceof LeafExtension) {
             return $node->children;
         }
-        if ($this->captionsLast && $node instanceof Image) {
-            // Markdown writes no long description, so its references do not count for the order on the page.
+        if ($this->pageOrder !== null && $this->isHidden($node, $this->pageOrder)) {
             return [];
         }
-        if ($this->captionsLast && $node instanceof Div && $this->listTables?->rows($node) !== null) {
+        if ($this->pageOrder !== null && $node instanceof Div && $this->listTables?->rows($node) !== null) {
             return [...$node->children, ...$node->title ?? []];
         }
         if ($node instanceof BlockExtension) {
             if ($this->listTables?->rows($node) !== null) {
-                if ($this->captionsLast) {
+                if ($this->pageOrder !== null) {
                     return $this->listTables->slots($node);
                 }
 
@@ -356,6 +356,15 @@ final class TypedNoteLabels
         } catch (UnsupportedNode) {
             return $this->walker->children($node);
         }
+    }
+
+    /**
+     * Whether the page lacks what the walk finds below a node: Markdown writes no long description, and what an
+     * exporter writes is unknown.
+     */
+    private function isHidden(Node $node, TypedExporters $exporters): bool
+    {
+        return $node instanceof Image || (($node instanceof BlockExtension || $node instanceof InlineExtension) && $exporters->has($node));
     }
 
     private function reach(FootnoteRef $node, TypedNoteFile $file): void

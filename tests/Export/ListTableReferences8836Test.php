@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Details;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
@@ -209,6 +210,34 @@ final class ListTableReferences8836Test extends TestCase
             $markdown = Carve::writeTo('markdown', Carve::decodeTree((string)json_encode($tree)));
             self::assertStringContainsString("\n[H](#h) [H](#h-1)\n", $markdown);
         }
+    }
+
+    public function testAHeadingInANoteOfALongDescriptionKeepsItsId(): void
+    {
+        $tree = json_decode(Carve::encodeTree(Carve::parse("![i](a.png)\n\n</#a>\n\n[^b]: {#a}\n  = Alpha\n\n{#a}\n= B\n")), true);
+        $tree['children'][0]['children'][0]['longDescription'] = [
+            ['type' => 'paragraph', 'children' => [['type' => 'footnote_ref', 'key' => 'b', 'namespace' => 'footnote']]],
+        ];
+        $markdown = Carve::writeTo('markdown', Carve::decodeTree((string)json_encode($tree)));
+        self::assertStringContainsString("\nAlpha\n", $markdown);
+    }
+
+    public function testNotesInAnExtensionWithAnExporterDoNotCount(): void
+    {
+        $paragraph = static fn (array ...$inline): array => ['type' => 'paragraph', 'children' => $inline];
+        $tree = json_decode(Carve::encodeTree(Carve::parse("x[^a]\n\n</#a>\n\n[^a]: {#a}\n  = H\n\n[^b]: {#b}\n  = H\n")), true);
+        $tree['extensions'] = [['name' => 'x.y', 'version' => '1', 'required' => false, 'slots' => []]];
+        array_unshift($tree['children'], [
+            'type' => 'block_extension',
+            'name' => 'x.y',
+            'version' => '1',
+            'children' => [],
+            'fallback' => [$paragraph(['type' => 'footnote_ref', 'key' => 'b', 'namespace' => 'footnote'])],
+        ]);
+        $extension = (new ExtensionDefinition('x.y', '1'))->withExporter(ExportTarget::Markdown, static fn (): string => 'custom');
+        $options = new Options(extensions: [$extension]);
+        $markdown = Carve::writeTo('markdown', Carve::decodeTree((string)json_encode($tree)), $options);
+        self::assertStringContainsString("\n[H](#h)\n", $markdown);
     }
 
     public function testABareUrlInTheLabelOfAContainerInACellIsEscaped(): void
