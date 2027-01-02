@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
+use MarkupCarve\Carve\Writer\TextClusters;
 use MarkupCarve\Carve\Writer\Width;
 
 /**
@@ -202,12 +203,13 @@ final class AnsiText
      * Columns `$text` takes in a terminal; bidirectional controls are dropped from the output, so they take none.
      *
      * @param string $text
+     * @param \MarkupCarve\Carve\Writer\TextClusters $clusters
      *
      * @return int
      */
-    public static function displayWidth(string $text): int
+    public static function displayWidth(string $text, TextClusters $clusters = new TextClusters()): int
     {
-        return Width::of(ExportText::stripBidi($text));
+        return Width::of(ExportText::stripBidi($text), $clusters);
     }
 
     /**

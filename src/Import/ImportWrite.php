@@ -142,11 +142,11 @@ final class ImportWrite
      */
     public function encode(array $document): string
     {
-        $json = (new TreeNumbers())->shortest(json_encode(
+        $json = (new TreeNumbers())->encode(
             $document,
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
             DeepJson::DEPTH,
-        ));
+        );
         if ($json === false) {
             throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }

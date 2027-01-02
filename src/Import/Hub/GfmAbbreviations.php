@@ -92,7 +92,7 @@ final class GfmAbbreviations
             }
             $previous = $start + strlen($raw);
             $tag = html_entity_decode($match[1][0], ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            if (preg_match('/\A<abbr\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>\z/i', $tag) === 1) {
+            if (preg_match('/\A<abbr\b(?:[^<>"\']++|"[^"]*"|\'[^\']*\')*>\z/i', $tag) === 1) {
                 $open[] = [$i, $tag];
             } elseif (preg_match('/\A<\/abbr\s*>\z/i', $tag) === 1 && $open !== []) {
                 [$from, $opener] = array_pop($open);

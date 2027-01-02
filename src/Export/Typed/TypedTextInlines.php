@@ -159,7 +159,7 @@ final class TypedTextInlines implements TypedXrefText
      */
     public function oneLine(string $text): string
     {
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim(str_replace(AnsiText::BLANK_HOLD, '', $text)));
+        return (string)preg_replace('/[ \t\r]*\n[ \t\r\n]*/', ' ', AnsiText::trim(str_replace(AnsiText::BLANK_HOLD, '', $text)));
     }
 
     /**

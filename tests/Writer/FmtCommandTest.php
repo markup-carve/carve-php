@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class FmtCommandTest extends TestCase
@@ -50,6 +51,18 @@ final class FmtCommandTest extends TestCase
         [$status, $out] = self::call(['fmt', '--diff'], "a  \n");
         $this->assertSame(1, $status);
         $this->assertSame("--- a/<stdin>\n+++ b/<stdin>\n@@ -1,1 +1,1 @@\n-a  \n+a\n", $out);
+    }
+
+    #[TestWith(["a  \nb", "@@ -1,2 +1,2 @@\n-a  \n-b\n\\ No newline at end of file\n+a\n+b\n"])]
+    #[TestWith(['', "@@ -0,0 +1,1 @@\n+\n"])]
+    public function testC2W100DiffIsAPatchThatApplies(string $source, string $hunk): void
+    {
+        $this->assertSame([1, "--- a/<stdin>\n+++ b/<stdin>\n" . $hunk, ''], self::call(['fmt', '--diff'], $source));
+    }
+
+    public function testC2W100CheckTellsAMissingLineFromAnEmptyOne(): void
+    {
+        $this->assertSame([1, "<stdin>:2\n- \n+\n", ''], self::call(['fmt', '--check'], "a\n\n"));
     }
 
     public function testC2W100WriteInPlace(): void

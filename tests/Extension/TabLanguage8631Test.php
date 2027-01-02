@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -71,5 +72,18 @@ final class TabLanguage8631Test extends TestCase
 
         self::assertStringContainsString('<label for="tabs-1-0" lang="fr" dir="rtl">', $html);
         self::assertStringContainsString('<div class="tab-panel" lang="fr" dir="rtl" role="group" aria-label="Titre">', $html);
+    }
+
+    #[TestWith([TabsMode::Css, '<label for="tabs-1-0" lang="ar" dir="rtl">'])]
+    #[TestWith([TabsMode::Aria, 'aria-controls="tabs-1-0-panel" lang="ar" dir="rtl">'])]
+    public function testLabelTakesTheAuthoredAttributes(TabsMode $mode, string $label): void
+    {
+        $html = Carve::render(
+            ":::: tabs\n{lang=ar dir=rtl}\n::: tab \"One\"\nF\n:::\n::::\n",
+            Opts::of(['extensions' => [Tabs::bundle($mode)]]),
+        );
+
+        self::assertStringContainsString($label, $html);
+        self::assertSame(2, substr_count($html, ' lang="ar" dir="rtl"'));
     }
 }

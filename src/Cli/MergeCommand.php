@@ -185,7 +185,7 @@ final class MergeCommand
     {
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
 
-        return (string)(new TreeNumbers())->shortest(json_encode($result, $flags, DeepJson::DEPTH));
+        return (string)(new TreeNumbers())->encode($result, $flags, DeepJson::DEPTH);
     }
 
     /**

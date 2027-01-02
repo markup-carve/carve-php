@@ -46,18 +46,18 @@ final readonly class TabsRenderer implements NodeRenderer
             $title = $this->slot($tab, 'title');
             $label = $title === [] ? 'Tab ' . ($at + 1) : $host->plainText($title);
             $id = $group . '-' . $at;
-            $language = $this->language($tab, $host);
+            $own = $this->panel($tab, $host, 'tab-panel');
             $input = [new Attribute('type', 'radio'), new Attribute('name', $group), new Attribute('id', $id)];
             if ($at === $selected) {
                 $input[] = new Attribute('checked', true);
             }
             $controls[] = new Element('input', $input);
             $text = $title === [] ? new Text($label) : $host->inlines((new ContentKinds($title))->inlines());
-            $controls[] = new Element('label', [new Attribute('for', $id), ...$language], [$text]);
+            $controls[] = new Element('label', [new Attribute('for', $id), ...$this->language($own)], [$text]);
             $panels[] = new Element(
                 'div',
                 [
-                    ...$this->panel($tab, $host, 'tab-panel'),
+                    ...$own,
                     ...array_values($this->generated($tab, 'group', 'aria-label', $label)),
                 ],
                 [$host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks())],
@@ -85,7 +85,6 @@ final readonly class TabsRenderer implements NodeRenderer
             $title = $this->slot($tab, 'title');
             $label = $title === [] ? 'Tab ' . ($at + 1) : $host->plainText($title);
             $id = $group . '-' . $at;
-            $language = $this->language($tab, $host);
             $active = $at === $selected;
             [$panel, $panelAttributes] = $this->ariaPanel($tab, $host, $id, !$active);
             $button = [
@@ -94,7 +93,7 @@ final readonly class TabsRenderer implements NodeRenderer
                 new Attribute('id', $id),
                 new Attribute('aria-selected', $active ? 'true' : 'false'),
                 new Attribute('aria-controls', $panel),
-                ...$language,
+                ...$this->language($panelAttributes),
             ];
             if (!$active) {
                 $button[] = new Attribute('tabindex', '-1');
@@ -221,13 +220,18 @@ final readonly class TabsRenderer implements NodeRenderer
     }
 
     /**
-     * The `lang` and `dir` of a tab, for its label.
+     * C2-X-044: the language and the direction of a panel, for its label or button.
      *
-     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
+     * @param array<\MarkupCarve\Carve\Extension\Output\Attribute> $panel
+     *
+     * @return list<\MarkupCarve\Carve\Extension\Output\Attribute>
      */
-    private function language(BlockExtension $tab, RenderHost $host): array
+    private function language(array $panel): array
     {
-        return $host->attributes($tab->withAttrs(null));
+        return array_values(array_filter(
+            $panel,
+            static fn (Attribute $attribute): bool => in_array(strtolower($attribute->name), ['lang', 'dir'], true),
+        ));
     }
 
     /**

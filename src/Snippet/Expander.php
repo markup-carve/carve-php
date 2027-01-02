@@ -22,7 +22,8 @@ use function strlen;
  * C2-N-090 to C2-N-096: the snippet registry and the one expansion pass over the render's own tree, after includes and
  * before resolution and document transforms. What the pass leaves for the renderer goes in the `layout` of the nodes:
  * `snippetCarrier` on the element that carries the roundtrip carriers, `snippetMark` on copied note references and
- * links, and on the document `snippetLosses` and `snippetBudget`.
+ * links, `snippetWrapper` on a span that holds a copy for the language of its definition, and on the document
+ * `snippetLosses` and `snippetBudget`.
  *
  * @internal
  */
@@ -775,6 +776,14 @@ final class Expander
         if ($attrs !== null) {
             $wrapper->f['attrs'] = $attrs;
         }
+        foreach (['lang', 'dir'] as $field) {
+            if (isset($definition->f[$field])) {
+                $wrapper->f[$field] = $definition->f[$field];
+            }
+        }
+        if ($inline && $attrs === null && (isset($wrapper->f['lang']) || isset($wrapper->f['dir']))) {
+            $wrapper->layout['snippetWrapper'] = true;
+        }
         $wrapper->includeChain = $definition->includeChain;
         $wrapper->file = $definition->file;
 
@@ -820,10 +829,11 @@ final class Expander
         }
         $attrs = $definition->attrs();
         $attrs = $attrs instanceof Attrs ? clone $attrs : null;
+        $isBare = $attrs === null && !isset($definition->f['lang']) && !isset($definition->f['dir']);
         // C2-H-215: under roundtrip a copy that renders as one element carries the carriers itself; any other gets a span.
-        $single = $inline && $attrs === null && $this->roundtrip && count($copy) === 1 && $this->rendersAsOne($copy[0])
+        $single = $inline && $isBare && $this->roundtrip && count($copy) === 1 && $this->rendersAsOne($copy[0])
             ? $copy[0] : null;
-        $wraps = !$inline || $attrs !== null || ($this->roundtrip && $single === null);
+        $wraps = !$inline || !$isBare || ($this->roundtrip && $single === null);
         if ($this->inFallback) {
             $copy = (new CoreCopy($this->semanticKeys, $this->scopes->of($include)))->of($copy);
             // C2-N-094: the copy costs the nodes that stand in the fallback, and content read from a source record is among them.
@@ -835,6 +845,10 @@ final class Expander
         $bytes = $this->copyBytes;
         if ($wraps) {
             $bytes += strlen($inline ? 'span' : 'paragraph') + ($attrs !== null ? self::attrsBytes($attrs) : 0);
+            foreach (['lang', 'dir'] as $field) {
+                $value = $definition->f[$field] ?? null;
+                $bytes += is_string($value) ? strlen($value) : 0;
+            }
         }
 
         return [$copy, $attrs, $single, $wraps, $this->copyCount + ($wraps ? 1 : 0), $bytes];

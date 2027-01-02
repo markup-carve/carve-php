@@ -713,4 +713,19 @@ JSON;
     {
         return array_map(static fn (Diagnostic $entry): string => $entry->code->value, $diagnostics);
     }
+
+    public function testC2H214TheLanguageOfADefinitionGoesOnTheElementAroundEachCopy(): void
+    {
+        $source = "{\$n :de}: Hallo\n\n{\$b .badge :fr}: *Salut*\n\nA {{ \$n }} {{ \$b }}.\n\n{{ \$n }}\n";
+        $expected = '<p>A <span lang="de">Hallo</span> <span class="badge" lang="fr"><strong>Salut</strong></span>.</p>'
+            . "\n" . '<p lang="de">Hallo</p>';
+        $type = '"type":"snippet_definition"';
+        $tree = str_replace($type, $type . ',"dir":"rtl"', Carve::encodeTree(Carve::parse($source)));
+
+        $this->assertSame($expected, Carve::render($source));
+        $this->assertSame(
+            str_replace(['lang="de"', 'lang="fr"'], ['lang="de" dir="rtl"', 'lang="fr" dir="rtl"'], $expected),
+            Carve::render(Carve::decodeTree($tree)),
+        );
+    }
 }

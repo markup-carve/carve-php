@@ -59,11 +59,11 @@ final readonly class TypedTreeCheck
     public function document(Document $tree): void
     {
         // The JSON the engine read the same tree from, so every refusal names the same pointer.
-        $json = (new TreeNumbers())->shortest(json_encode(
+        $json = (new TreeNumbers())->encode(
             (new ReadonlyInput(jsonObjects: true))->tree($tree),
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
             DeepJson::DEPTH,
-        ));
+        );
         TreeReader::check($json === false ? '' : $json, $this->reader);
     }
 

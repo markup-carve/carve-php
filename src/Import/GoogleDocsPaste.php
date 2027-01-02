@@ -223,14 +223,22 @@ final class GoogleDocsPaste
         return $bold ? [$this->element('strong', $inner)] : $inner;
     }
 
+    /**
+     * A CSS number without a minus sign, or NAN.
+     */
+    private function numericWeight(string $weight): float
+    {
+        return preg_match('/^\+?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?$/D', $weight) === 1 ? (float)$weight : NAN;
+    }
+
     private function boldWeight(string $weight): bool
     {
-        return $weight === 'bold' || ($weight !== '' && ctype_digit($weight) && (int)$weight >= 600);
+        return $weight === 'bold' || $this->numericWeight($weight) >= 600;
     }
 
     private function normalWeight(string $weight): bool
     {
-        return $weight === 'normal' || ($weight !== '' && ctype_digit($weight) && (int)$weight < 600);
+        return $weight === 'normal' || $this->numericWeight($weight) < 600;
     }
 
     /**

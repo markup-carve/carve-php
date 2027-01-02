@@ -16,7 +16,6 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -38,16 +37,14 @@ trait TableWriterRules3
     ];
 
     /**
-     * C2-B-169: whether a written line splits otherwise: at a pipe in a verbatim value, or as a backtick of a quoted title
-     * pairs with one in a later cell.
+     * C2-B-169: whether a written line splits otherwise.
      *
      * @param array<array<string>> $lines
      */
     private static function splitsOtherwise(array $lines): bool
     {
         foreach ($lines as $segments) {
-            $line = Shape::PIPE . implode(Shape::PIPE, $segments) . Shape::PIPE;
-            if (count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
+            if ((new TableLine(Shape::PIPE, $segments))->splitsOtherwise()) {
                 return true;
             }
         }
@@ -253,10 +250,11 @@ trait TableWriterRules3
      * @param bool $bodyHeader
      * @param int $below The continuation rows recorded for the cell's row.
      * @param int $covers The columns the cell covers in the written row.
+     * @param int $column The column of the cell.
      *
-     * @return array{0: string, 1: array<int, array<int, string>>}
+     * @return array{0: string, 1: array<int, array<int, string>>, 2?: list<array{int, int, int, string}>}
      */
-    private function cell(Node $cell, string $path, bool $head, bool $bodyHeader, int $below, int $covers): array
+    private function cell(Node $cell, string $path, bool $head, bool $bodyHeader, int $below, int $covers, int $column): array
     {
         if ($this->w->read->span($cell) !== null) {
             return $this->mark($cell, $path, $head, $bodyHeader);
@@ -265,7 +263,7 @@ trait TableWriterRules3
         $this->unspellable($cell, $path);
         $prefix = $header . BraceBlock::of($cell, ['mark' => $this->alignmentMark($cell), 'pipes' => true]);
         $blocks = $this->w->read->childList($cell);
-        $lines = $this->registerWraps($path, $below, $cell, $covers);
+        $lines = $this->registerWraps($path, $below, $cell, $covers, $column);
         $content = $this->content($blocks, $path, $this->tickedRow);
         $visibleContent = $this->w->repairTrace?->decode($content)['source'] ?? $content;
         $this->loseLeadingBlank($visibleContent, $blocks, $path);
@@ -280,7 +278,9 @@ trait TableWriterRules3
             $written->lose($block, $path . '/children/0');
         }
 
-        return [$prefix, $this->escapedLead($written->fragments($content, $lines, $block, $path . '/children/0'))];
+        [$fragments, $covered] = $written->fragments($content, $lines, $block, $path . '/children/0');
+
+        return [$prefix, $this->escapedLead($fragments), $covered];
     }
 
     /**

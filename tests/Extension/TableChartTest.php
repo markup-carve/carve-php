@@ -224,6 +224,8 @@ final class TableChartTest extends TestCase
         yield 'text' => ['{$n}: 5', [], true];
         yield 'text under roundtrip' => ['{$n}: 5', ['roundtrip' => true], true];
         yield 'a nested use under roundtrip' => ["{\$m}: 5\n\n{\$n}: {{ \$m }}", ['roundtrip' => true], true];
+        yield 'a language' => ['{$n :de}: 5', [], true];
+        yield 'a language under roundtrip' => ['{$n :de}: 5', ['roundtrip' => true], true];
         yield 'markup' => ['{$n}: *5*', [], false];
         yield 'markup under roundtrip' => ['{$n}: *5*', ['roundtrip' => true], false];
         yield 'a class' => ['{$n .x}: 5', [], false];
@@ -347,6 +349,17 @@ final class TableChartTest extends TestCase
         yield 'no data row' => ["{chart=bar}\n{$two}", 'the table has no data row', '{chart=bar}'];
         yield 'a short row' => [
             "{chart=bar}\n{$three}| x | 1 |\n", 'row 2 has another number of cells than the header row', '| x | 1 |',
+        ];
+
+        // C2-X-091: the first cell or row in document order, whatever condition it breaks.
+        yield 'a bad number above a merged cell' => ["{chart=bar}\n{$two}| x | TBD |\n| y | < |\n", $number, ' TBD '];
+        yield 'a bad number above a second header row' => ["{chart=bar}\n{$two}| x | TBD |\n|= c |= d |\n", $number, ' TBD '];
+        yield 'a merged cell above a short row' => [
+            "{chart=bar}\n{$three}| x | 1 | < |\n| y | 1 |\n", 'row 2, column 2 is a merged cell', ' 1 ',
+        ];
+
+        yield 'a short row above a bad number' => [
+            "{chart=bar}\n{$three}| y | 1 |\n| x | no | 1 |\n", 'row 2 has another number of cells than the header row', '| y | 1 |',
         ];
 
         yield 'a second pie column' => [

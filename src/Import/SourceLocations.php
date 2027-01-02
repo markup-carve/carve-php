@@ -22,13 +22,13 @@ final class SourceLocations
      *
      * @var string
      */
-    public const MARKUP_TOKEN = '<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>'
+    public const MARKUP_TOKEN = '<\/?[A-Za-z](?:[^>"\']++|"[^"]*"|\'[^\']*\')*>'
         . '|<!--(?:-?>|.*?(?:--!?>|\z))|<!doctype[^>]*>|<![^>]*(?:>|\z)|<\?[^>]*(?:>|\z)|<\/>|<\/[^A-Za-z>][^>]*(?:>|\z)';
 
     /**
      * @var string
      */
-    public const RAW_CLOSER_TAIL = '(?=[\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+    public const RAW_CLOSER_TAIL = '(?=[\s/>])(?:[^>"\']++|"[^"]*"|\'[^\']*\')*>';
 
     /**
      * A character reference that stands for ASCII whitespace.

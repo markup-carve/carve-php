@@ -23,7 +23,7 @@ final class SourceTokenScan
      * @var string
      */
     private const TERMINAL_TOKEN = '\s+|<!--.*?-->|<!--(?:(?!-->).)*\z|<![^>]*>|<\?[^>]*>|<\/\s*>'
-        . '|<\/[^A-Za-z>][^>]*(?:>|\z)|<\/(?!body(?=[\s>]))[A-Za-z][A-Za-z0-9:-]*(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+        . '|<\/[^A-Za-z>][^>]*(?:>|\z)|<\/(?!body(?=[\s>]))[A-Za-z][A-Za-z0-9:-]*(?:[^>"\']++|"[^"]*"|\'[^\']*\')*>';
 
     /**
      * @var array<string, array<int, int>>
@@ -299,7 +299,7 @@ final class SourceTokenScan
     private function inQuirksMode(): bool
     {
         if ($this->quirks === null) {
-            preg_match('/\A(?:[ \t\n\f\r]|<!--.*?-->)*(<!doctype[^>]*>)/is', $this->html, $doctype);
+            preg_match('/\A(?:[ \t\n\f\r]++|<!--.*?-->)*+(<!doctype[^>]*>)/is', $this->html, $doctype);
             $probe = HtmlParser::isDocument($this->html)
                 ? HtmlParser::parse(($doctype[1] ?? '') . '<html><body><p><table>')->firstElement('html')?->firstElement('body') : null;
             $this->quirks = $probe?->firstElement('p')?->firstElement('table') !== null;

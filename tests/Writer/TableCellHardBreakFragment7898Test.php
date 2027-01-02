@@ -56,4 +56,60 @@ final class TableCellHardBreakFragment7898Test extends TestCase
 
         return array_map(self::withoutPositions(...), $node);
     }
+
+    /**
+     * C2-W-067, C2-L-020: a fragment in a row that its cell covers stays below that row.
+     */
+    public function testAFragmentOfACoveredRowKeepsItsRow(): void
+    {
+        foreach (
+            [
+                "|= Month |= Total |\n| January | 1 |\n| ^ | 2 |\n+ and so on | 3 |\n",
+                "| a | b |\n+ c | |\n| ^ | d |\n+ e | f |\n",
+                "| a | < | b |\n| ^ | < | c |\n+ | d | |\n",
+                "| /a |\n| ^ |\n+ b/ |\n",
+            ] as $source
+        ) {
+            self::assertSame($source, Carve::format($source));
+        }
+    }
+
+    /**
+     * C2-W-067: an edited cell that no longer spans the covered row takes its fragments on one line.
+     */
+    public function testJoinsAFragmentWhoseRowTheCellNoLongerSpans(): void
+    {
+        $parsed = Carve::parseWithLayout("| a | b |\n| c | ^ |\n+ | more |\n");
+        $tree = json_decode(Carve::encodeTree($parsed->tree), false, 512, JSON_THROW_ON_ERROR);
+        $row = $tree->children[0]->children[0]->children[1];
+        $row->children = [$row->children[0]];
+        $row->children[0]->colspan = 2;
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)), null, $parsed->layout);
+        self::assertStringContainsString('| b more |', $written->source);
+    }
+
+    /**
+     * C2-B-172: a longer run of marks ends the span, so the fragment goes to the row of its cell.
+     */
+    public function testJoinsAFragmentWhereALongerRunOfMarksEndsTheSpan(): void
+    {
+        $parsed = Carve::parseWithLayout("| a | < | b |\n| ^ | < | c |\n+ d | | |\n");
+        $tree = json_decode(Carve::encodeTree($parsed->tree), false, 512, JSON_THROW_ON_ERROR);
+        $mark = ['type' => 'table_cell', 'header' => false, 'span' => 'colspan', 'children' => []];
+        $tree->children[0]->children[0]->children[1]->children[2] = $mark;
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)), null, $parsed->layout);
+        self::assertSame("| a d | < | b |\n| ^ | < | < |\n+ | | |\n", $written->source);
+    }
+
+    /**
+     * C2-L-006: an edited text without the joining space of its record keeps every character.
+     */
+    public function testAnEditedTextWithoutTheJoiningSpaceIsNotSplit(): void
+    {
+        foreach (["| a |\n| ^ |\n+ b |\n" => "| äöü |\n| ^ |\n+ |\n", "| a |\n+ b |\n" => "| äöü |\n+ |\n"] as $source => $expected) {
+            $parsed = Carve::parseWithLayout($source);
+            $tree = Carve::decodeTree(str_replace('"value":"a b"', '"value":"äöü"', Carve::encodeTree($parsed->tree)));
+            self::assertSame($expected, Carve::writeWithDiagnostics($tree, null, $parsed->layout)->source);
+        }
+    }
 }

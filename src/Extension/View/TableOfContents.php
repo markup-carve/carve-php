@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\Toc;
+use MarkupCarve\Carve\Json\TreeNumbers;
 
 /**
  * `Navigation::tableOfContents()`: a `carve.toc` of the headings a section wraps, at the top or bottom of the view.
@@ -62,7 +63,7 @@ final readonly class TableOfContents implements BuildsFallbacks
             Toc::TOC,
             $this->fallback->of([$list], BlockContent::class),
             '1',
-            props: $this->props === [] ? null : new JsonValue(json_encode($this->props, self::JSON)),
+            props: $this->props === [] ? null : new JsonValue((new TreeNumbers())->text($this->props, self::JSON)),
             slots: new NodeSlots(['list' => [$list]]),
             attrs: $this->edit->attributes(null, [$this->cssClass]),
         );
