@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
@@ -223,18 +226,48 @@ final class TypedContainers
     private function description(DefinitionDescription $node, int $depth): string
     {
         $open = '<dd' . $this->r->attrs($node->attrs, $node->lang, $node->dir, line: $this->r->line($node->pos)) . '>';
-        $children = $this->inline->snippets?->paragraphs($node->children) ?? $node->children;
+        $blocks = $this->r->expanded($node->children);
+        $children = $this->inline->snippets?->paragraphs($blocks) ?? $blocks;
         $visible = array_values(array_filter($children, $this->r->visible(...)));
         if ($visible === []) {
+            $this->aroundNotes($children, null, static fn (): null => null);
+
             return $this->r->pad($depth) . $open . '</dd>';
         }
-        if (count($visible) === 1 && $this->r->leadParagraph($visible[0])) {
-            return $this->r->pad($depth) . $open . $this->r->lead($visible[0], 0, $this->r->bareReadsBack($visible[0])) . '</dd>';
+        $only = count($visible) === 1 ? $visible[0] : null;
+        if ($only !== null && $this->r->leadParagraph($only)) {
+            $lead = fn (): ?string => $this->r->lead($only, 0, $this->r->bareReadsBack($only));
+
+            return $this->r->pad($depth) . $open . $this->aroundNotes($children, $only, $lead) . '</dd>';
         }
-        if (count($visible) === 1 && $this->r->degrade?->degrades($visible[0]) === true) {
-            return $this->r->degrade->description($open, $visible[0], $depth);
+        if ($only !== null && $this->r->degrade?->degrades($only) === true) {
+            $degrade = $this->r->degrade;
+
+            return $this->aroundNotes($children, $only, static fn (): string => $degrade->description($open, $only, $depth));
         }
 
         return $this->r->container($open, '</dd>', $this->r->blocks($node->children, $depth + 1), $depth);
+    }
+
+    /**
+     * Writes `$only` at its place among `$nodes`, so that what the notes an include brought along report (C2-H-116) keeps
+     * its order.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
+     * @param \MarkupCarve\Carve\Ast\BlockContent|null $only
+     * @param \Closure(): (string|null) $write
+     */
+    private function aroundNotes(array $nodes, ?BlockContent $only, Closure $write): string
+    {
+        $html = '';
+        foreach ($nodes as $node) {
+            if ($node === $only) {
+                $html = (string)$write();
+            } elseif ($node instanceof Footnote) {
+                $this->r->block($node, 0);
+            }
+        }
+
+        return $html;
     }
 }

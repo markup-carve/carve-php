@@ -32,6 +32,8 @@ final class FlattenDefinitions9042Test extends TestCase
      * @var array<string, string>
      */
     private const FILES = [
+        'def.crv' => "[k]: /u\n",
+        'empty.crv' => '',
         'title1.crv' => "::: list-table \"t[^n]\"\n- - a\n:::\n\n[^n]: one\n",
         'title2.crv' => "::: list-table \"t[^n]\"\n- - a\n:::\n\n[^n]: two\n",
         'a.crv' => "hi[^n]\n\n[^n]: note\n",
@@ -131,6 +133,28 @@ final class FlattenDefinitions9042Test extends TestCase
                 ":::: q\n::: a\nx[^d]\n:::\n::::\n\n[^d]: note\n",
             ],
         ];
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function emptied(): array
+    {
+        $link = "\n[k]: /u\n";
+
+        return [
+            'item' => ["- {{ def.crv }}\n- b\n", "- %%\n- b\n" . $link],
+            'task item' => ["- [x] {{ def.crv }}\n", "- [x] %%\n" . $link],
+            'item that held an empty file' => ["- {{ empty.crv }}\n- b\n", "- %%\n- b\n"],
+            'description' => [":: t\n: {{ def.crv }}\n", ":: t\n: %%\n" . $link],
+            'note' => ["x[^q]\n\n[^q]: {{ def.crv }}\n", "x[^q]\n\n[^q]: {%%}\n" . $link],
+        ];
+    }
+
+    #[DataProvider('emptied')]
+    public function testABodyThatHeldNothingElseKeepsAnEmptyComment(string $source, string $expected): void
+    {
+        self::assertSame([0, $expected, ''], $this->flatten($source));
     }
 
     #[DataProvider('projects')]

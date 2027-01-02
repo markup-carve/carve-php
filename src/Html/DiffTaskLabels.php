@@ -21,7 +21,7 @@ final readonly class DiffTaskLabels
     {
         $label = [];
         $other = false;
-        foreach ($item->children ?? [] as $child) {
+        foreach ($taskName->blocks($item->children ?? []) as $child) {
             if ($child->type === NodeType::Paragraph->value || $child->type === NodeType::Heading->value) {
                 $label[] = $taskName->written($child->children ?? []);
                 $other = true;

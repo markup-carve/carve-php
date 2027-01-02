@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use Generator;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -23,6 +24,18 @@ final class TaskName
      * @var string
      */
     private const WHITE_SPACE = '[\t-\r \x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]';
+
+    /**
+     * A comment gives no text, and a definition that an include brought into the item is no block of it.
+     *
+     * @var array<string, true>
+     */
+    private const NO_TEXT = [
+        'comment' => true,
+        'footnote' => true,
+        'citation_definition' => true,
+        'snippet_definition' => true,
+    ];
 
     private WalkView $walkView;
 
@@ -61,6 +74,24 @@ final class TaskName
             ?? trim($text, " \t\n\v\f\r");
     }
 
+    /**
+     * C2-N-075: the blocks with each expanded include read as its children.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     *
+     * @return \Generator<\MarkupCarve\Carve\Node>
+     */
+    public function blocks(array $nodes): Generator
+    {
+        foreach ($nodes as $node) {
+            if ($node->type === 'include' && $node->children !== null) {
+                yield from $this->blocks($node->children);
+            } else {
+                yield $node;
+            }
+        }
+    }
+
     public function fallback(Node $item, bool $otherContent): string
     {
         $name = $otherContent ? $this->descendants($item) : '';
@@ -87,7 +118,7 @@ final class TaskName
         $stack = array_reverse($item->children ?? []);
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->type === 'comment') {
+            if (isset(self::NO_TEXT[$node->type])) {
                 continue;
             }
             $title = $this->title($node);
