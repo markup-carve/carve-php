@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
 use MarkupCarve\Carve\Option\LintRule;
+use MarkupCarve\Carve\Option\Platform;
 use MarkupCarve\Carve\Option\Rules;
 use MarkupCarve\Carve\Option\RuleSetting;
 use MarkupCarve\Carve\Option\RuleState;
@@ -46,6 +47,15 @@ final class TypedOptionShapesTest extends TestCase
             Carve::render(self::DETAILS, $byName),
         );
         self::assertStringContainsString('<details', Carve::render(self::DETAILS, $byName));
+    }
+
+    public function testAStringPlatformIsRefused(): void
+    {
+        self::assertCount(1, Carve::lint("@name\n", new Options(platforms: [Platform::Github])));
+        $this->expectException(CarveOptionError::class);
+        $this->expectExceptionMessage('platforms');
+        /** @phpstan-ignore argument.type */
+        new Options(platforms: ['github']);
     }
 
     public function testAStringExtensionIsRefused(): void

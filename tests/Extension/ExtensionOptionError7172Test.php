@@ -44,6 +44,18 @@ final class ExtensionOptionError7172Test extends TestCase
                 '/color_swatch/a~1b',
                 OptionErrorReason::UnknownOption,
             ],
+            'wrong type of a level' => [
+                static fn (): mixed => Name::HeadingPermalinks->create(['levels' => [1, '2']]),
+                'heading_permalinks',
+                '/heading_permalinks/levels',
+                OptionErrorReason::InvalidValue,
+            ],
+            'wrong type of a scheme' => [
+                static fn (): mixed => Name::Autolink->create(['allowed_schemes' => [1]]),
+                'autolink',
+                '/autolink/allowed_schemes',
+                OptionErrorReason::InvalidValue,
+            ],
             'wrong type' => [
                 static fn (): mixed => Name::ExternalLinks->create(['nofollow' => 'yes']),
                 'external_links',

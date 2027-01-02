@@ -22,6 +22,28 @@ final class ExportOptionNames
     private const OPTIONS = ['smartTypography', 'strictLosses', 'allowLosses', 'maxLosses', 'urlPolicy', 'extensions', 'profile'];
 
     /**
+     * C2-T-005: refuses an option that `--option` names and neither the export nor the parse before it reads.
+     *
+     * @param string $target
+     * @param array<int, string> $names
+     * @param bool $parses False for a tree as input, which no parse reads.
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     */
+    public function checkNamed(string $target, array $names, bool $parses): void
+    {
+        $read = [
+            ...self::OPTIONS,
+            'headingShift',
+            ...($parses ? ['includes', 'headingIds'] : []),
+            ...($target === 'markdown' ? ['social', 'roundtrip'] : []),
+        ];
+        foreach (array_diff($names, $read) as $name) {
+            throw new CarveOptionError($name, 'not read by the ' . $target . ' export', OptionErrorReason::UnreadOption);
+        }
+    }
+
+    /**
      * @param string $target
      * @param array<int, string> $names
      *

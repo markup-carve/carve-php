@@ -88,7 +88,8 @@ final class CliCatalog
     }
 
     /**
-     * The rows of the flags `command` takes, without `--fix` on `fix`, which is that flag (C2-T-049).
+     * The rows of the flags `command` takes, without `--fix` on `fix`, which is that flag (C2-T-049), and without
+     * `--llms`, which a fix refuses (C2-T-062).
      *
      * @return list<FlagRow>
      */
@@ -98,7 +99,8 @@ final class CliCatalog
 
         $rows = [];
         foreach ($this->rows as $row) {
-            if ($row['name'] !== $command && array_intersect($sources, $row['commands']) !== []) {
+            $refused = $row['name'] === $command || ($command === 'fix' && $row['name'] === 'llms');
+            if (!$refused && array_intersect($sources, $row['commands']) !== []) {
                 $rows[] = $row;
             }
         }
