@@ -24,6 +24,15 @@ final class NoteImages extends AltImages
     private const MAX_HIDDEN = 1 << 14;
 
     /**
+     * So many runs of comments may end early in a part without counting towards the bound on its reads.
+     *
+     * @var int
+     */
+    private const SHORT_RUNS = 12;
+
+    private int $shortRuns = 0;
+
+    /**
      * How many of the open images opened in front of the first loose `%%`, and the first one that opened behind it.
      */
     private int $covering = 0;
@@ -363,9 +372,21 @@ final class NoteImages extends AltImages
     public function hidden(Scanner $last, int $behind): ?array
     {
         $end = $this->misread($last)[0] ?? $last->end;
+        $hidden = $this->hiddenIn(max($this->partStart, min($behind, $end) + 1), $end, self::MAX_HIDDEN + 1);
+
+        return count($hidden) > self::MAX_HIDDEN ? null : $hidden;
+    }
+
+    /**
+     * The first ones between two offsets that no scan of the read kept and no image of the last one holds.
+     *
+     * @return list<int>
+     */
+    private function hiddenIn(int $from, int $end, int $most): array
+    {
         $images = $this->outermost();
         $hidden = [];
-        for ($at = $this->percentFrom(max($this->partStart, min($behind, $end) + 1)); $at < $end; $at = $this->percentFrom($at + 2)) {
+        for ($at = $this->percentFrom($from); $at < $end; $at = $this->percentFrom($at + 2)) {
             while ($images !== [] && end($images) <= $at) {
                 array_pop($images);
             }
@@ -376,13 +397,37 @@ final class NoteImages extends AltImages
             }
             if (!isset($this->kept[$at]) && !isset($this->comments[$at]) && $this->inBounds($at)) {
                 $hidden[] = $at;
-                if (count($hidden) > self::MAX_HIDDEN) {
-                    return null;
+                if (count($hidden) === $most) {
+                    break;
                 }
             }
         }
 
         return $hidden;
+    }
+
+    /**
+     * Ends in front of the first `%%` between them that no scan shows: once one in front is a comment, another note may be
+     * the first that stays open, and a scan that keeps it open may show that one.
+     *
+     * @param list<int> $misread
+     * @param \MarkupCarve\Carve\Inline\Scanner $last
+     */
+    protected function settleRun(array $misread, Scanner $last): void
+    {
+        $hidden = $this->shortRuns >= self::SHORT_RUNS ? [] : $this->hiddenIn($misread[0] ?? 0, $misread[count($misread) - 1] ?? 0, 1);
+        if ($hidden !== []) {
+            $this->shortRuns++;
+            $this->giveBack($last);
+            $misread = array_values(array_filter($misread, static fn (int $at): bool => $at < $hidden[0]));
+        }
+        parent::settleRun($misread, $last);
+    }
+
+    public function startPart(): void
+    {
+        parent::startPart();
+        $this->shortRuns = 0;
     }
 
     /**

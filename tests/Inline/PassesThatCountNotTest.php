@@ -52,6 +52,37 @@ final class PassesThatCountNotTest extends TestCase
         self::assertSame(1, substr_count($html, '<img '));
     }
 
+    public function testAPercentBetweenTwoThatOneReadWouldSettleIsReadInItsTurn(): void
+    {
+        $fronts = [
+            '',
+            str_repeat("x %%\n` %%`\n", 4),
+            str_repeat("x %%\n` %%`\n", 10),
+            str_repeat('a', 2200) . str_repeat("x %% ]\n", 4),
+        ];
+        foreach ($fronts as $case => $inFront) {
+            $html = Carve::render(self::front() . "![^[{$inFront} %%\n^[[^]\n[![^[[^[][[``]] %%[[\n``] %%]()");
+
+            self::assertSame(1, substr_count($html, '<img '), "case {$case}");
+        }
+    }
+
+    public function testRunsThatEndEarlyTakeNoReadsFromAnImageInFront(): void
+    {
+        $source = str_replace("]]\n", "x ![a %% [\ny %% ](u)\n]]\n", self::front()) . '![^[' . str_repeat('a', 2200)
+            . str_repeat("x %% ]\n", 4) . str_repeat("x %%\n` %%`\n", 4) . " %%\n^[]";
+
+        self::assertSame(1, substr_count(Carve::render($source), '<img '));
+    }
+
+    public function testPercentSignsInManyCodeSpansUseUpNoReads(): void
+    {
+        $source = str_repeat("^[![a %% ]\nx %% [^\n![b %% [[]](u)\n", 35)
+            . '^[![' . str_repeat("x %%\n` %%`\n", 10) . str_repeat('a', 2200) . ']';
+
+        self::assertSame(35, substr_count(Carve::render($source), '<img '));
+    }
+
     public function testManyHiddenPercentSignsAreNotEachReadForOnTheirOwn(): void
     {
         $seconds = static function (int $count): float {

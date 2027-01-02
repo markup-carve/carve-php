@@ -344,6 +344,15 @@ class AltImages
     }
 
     /**
+     * The read that ended so does not count towards the bound of its part.
+     */
+    protected function giveBack(Scanner $last): void
+    {
+        $this->reads--;
+        $this->spent -= $this->charge($last->from, $last->end);
+    }
+
+    /**
      * Whether the part from one offset to another may not be read once more within its bound.
      */
     public function isLastRead(int $from, int $to): bool
