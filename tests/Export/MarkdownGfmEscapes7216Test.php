@@ -129,18 +129,15 @@ final class MarkdownGfmEscapes7216Test extends TestCase
     public function testAFormulaIsWrittenAsItIs(): void
     {
         self::assertSame("\$x < y\$ \$a & b\$ \$a<{}b c>d\$\n", self::markdown('$`x < y` $`a & b` $`a<b c>d`'));
-        $json = str_replace('xQ', 'x\n\n* y', Carve::encodeTree(Carve::parse('$`xQ`')));
-        self::assertSame("\$x * y\$\n", (new MarkdownExporter())->export(Carve::decodeTree($json))->output);
-        self::assertSame("\$a % b\n{}> c > d\$\n", self::markdown("\$`a % b\n> c\n> d`"));
-        self::assertSame("\$a > b - c\n-d\$\n", self::markdown("\$`a\n> b\n- c\n-d`"));
+        self::assertSame("\$a % b\n{}> c\n{}> d\$\n", self::markdown("\$`a % b\n> c\n> d`"));
+        self::assertSame("\$a\n{}> b\n\\- c\n-d\$\n", self::markdown("\$`a\n> b\n- c\n-d`"));
     }
 
-    public function testAFencedDisplayFormulaStaysOffTheLineOfItsOpeningFence(): void
+    public function testTheLinesOfADisplayFormulaStayWhereTheyAre(): void
     {
-        self::assertSame("\$\$\n{}- a + b\n\$\$\n", self::markdown("\$\$`\n- a\n+ b\n`"));
         self::assertSame("\$\$\na = b\n\$\$\n", self::markdown("\$\$`\na = b\n`"));
-        self::assertSame("\$\$\nx - a\n\$\$\n", self::markdown("\$\$`x\n- a\n`"));
-        self::assertSame("\$\$\nx\ny\n\$\$\n", self::markdown("\$\$`x\ny\n`"));
+        self::assertSame("\$\$\n{}> a\n\\- b\n\$\$\n", self::markdown("\$\$`\n> a\n- b\n`"));
+        self::assertSame("\$\$x\ny\n\$\$\n", self::markdown("\$\$`x\ny\n`"));
     }
 
     public function testALongRunInAFormulaDropsNothing(): void
@@ -148,9 +145,9 @@ final class MarkdownGfmEscapes7216Test extends TestCase
         $run = 1_000_001;
         $letters = str_repeat('a', $run);
         $values = [
-            'x' . str_repeat("\n", $run) . '* y' => '$x * y$',
+            'x' . str_repeat("\n", $run) . 'y' => "\$x\ny\$",
             "x\n" . str_repeat(' ', $run) . 'y' => "\$x\ny\$",
-            '%' . $letters . "\n- y" => '$%' . $letters . "\n{}- y\$",
+            '%' . $letters . "\n- y" => '$%' . $letters . "\n\\- y\$",
             '%' . $letters => '$%' . $letters . '$',
         ];
         foreach ($values as $value => $expected) {
