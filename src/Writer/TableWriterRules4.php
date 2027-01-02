@@ -48,7 +48,7 @@ trait TableWriterRules4
             [$lastLine, $lastCol, $lastRow] = end($lines) ?: [0, 0, 0];
             if (
                 $col < 0 || $col >= $covers || $line < 1 || [$line, $row, $col] <= [$lastLine, $lastRow, $lastCol]
-                || !($row === 0 ? $line <= $below : $this->covered?->holds($row, $line, $column, $col))
+                || !($row === 0 ? $line <= $below : $this->covered?->holds($row, $line, $column, $covers))
             ) {
                 return [];
             }
@@ -60,6 +60,9 @@ trait TableWriterRules4
                     return [];
                 }
                 $starts[$wrap->path] = true;
+            } elseif ($target !== null && $wrap->offset > 0 && ($this->w->read->value($target)[$wrap->offset - 1] ?? '') !== ' ') {
+                // An edited text has no joining space there, and the split would drop a byte of it.
+                return [];
             } else {
                 $points[] = [$wrap->path, $wrap->offset];
             }

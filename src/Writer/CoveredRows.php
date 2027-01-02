@@ -16,13 +16,20 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 final class CoveredRows
 {
     /**
-     * The cells and the recorded number of continuation rows of each row, or null before the first use.
+     * The cells, the recorded number of continuation rows and the group of each row, or null before the first use.
      *
-     * @var list<array{list<\MarkupCarve\Carve\Ast\Node>, int}>|null
+     * @var list<array{list<\MarkupCarve\Carve\Ast\Node>, int, int}>|null
      */
     private ?array $rows = null;
 
     private int $row = -1;
+
+    /**
+     * How many rows below the one being written the cell at each column is known to span.
+     *
+     * @var array<int, int>
+     */
+    private array $depths = [];
 
     /**
      * The fragments of each cell of the row being written, as row, line, column and text.
@@ -58,30 +65,50 @@ final class CoveredRows
     {
         $this->row++;
         $this->written = [];
+        $this->depths = [];
     }
 
     /**
-     * Whether the cell at `$column` spans down to the row `$offset` below, which has the continuation row `$line`, and
-     * covers there the column `$covered` of its own.
+     * Whether the cell of `$width` columns at `$column` spans down to the row `$offset` below, which has the
+     * continuation row `$line`.
      */
-    public function holds(int $offset, int $line, int $column, int $covered): bool
+    public function holds(int $offset, int $line, int $column, int $width): bool
     {
         if ($this->joins || $offset < 1) {
             return false;
         }
         $this->rows ??= $this->rows();
-        [$cells, $below] = $this->rows[$this->row + $offset] ?? [[], 0];
-
-        if ($line > $below || $this->w->read->span($cells[$column + $covered] ?? null) === null) {
+        if ($line > ($this->rows[$this->row + $offset][1] ?? 0)) {
             return false;
         }
-        for ($row = $this->row + 1; $row <= $this->row + $offset; $row++) {
-            if ($this->w->read->span($this->rows[$row][0][$column] ?? null) !== 'rowspan') {
+        // The rows a fragment above has checked stay checked, so a tall cell takes one pass.
+        $depth = $this->depths[$column] ?? 0;
+        while ($depth < $offset && $this->joinsBelow($column, $width, $depth + 1)) {
+            $depth++;
+        }
+        $this->depths[$column] = $depth;
+
+        return $depth >= $offset;
+    }
+
+    /**
+     * C2-B-172: the `^` and the run of `<` behind it cover exactly the columns of the cell, in its own group.
+     */
+    private function joinsBelow(int $column, int $width, int $offset): bool
+    {
+        [$cells, , $group] = $this->rows[$this->row + $offset] ?? [[], 0, -1];
+        $read = $this->w->read;
+        if ($group !== ($this->rows[$this->row][2] ?? null) || $read->span($cells[$column] ?? null) !== 'rowspan') {
+            return false;
+        }
+        $end = $column + $width;
+        for ($at = $column + 1; $at < $end; $at++) {
+            if ($read->span($cells[$at] ?? null) !== 'colspan') {
                 return false;
             }
         }
 
-        return true;
+        return $width === 1 || $read->span($cells[$end] ?? null) !== 'colspan';
     }
 
     /**
@@ -127,7 +154,7 @@ final class CoveredRows
     }
 
     /**
-     * @return list<array{list<\MarkupCarve\Carve\Ast\Node>, int}>
+     * @return list<array{list<\MarkupCarve\Carve\Ast\Node>, int, int}>
      */
     private function rows(): array
     {
@@ -138,7 +165,7 @@ final class CoveredRows
                     $path = $this->path . '/children/' . $g . '/children/' . $at;
                     $marked = $this->spans?->rows[$path] ?? null;
                     $cells = $marked === null ? $this->w->read->childList($row) : array_column($marked, 0);
-                    $rows[] = [array_values($cells), $this->w->entry($path)->continuationLines ?? 0];
+                    $rows[] = [array_values($cells), $this->w->entry($path)->continuationLines ?? 0, (int)$g];
                 }
             }
         }
