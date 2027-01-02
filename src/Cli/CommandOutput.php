@@ -265,10 +265,10 @@ trait CommandOutput
         $diff = ($values['diff'] ?? false) === true;
         $write = ($values['write'] ?? false) === true;
         if ($check && $changed && !$diff) {
-            self::product(self::firstChange($display, $source, $output), $out);
+            self::product((new SourceChange($source, $output))->first($display), $out);
         }
         if ($diff && $changed) {
-            self::product(self::unified($display, $source, $output), $out);
+            self::product((new SourceChange($source, $output))->patch($display), $out);
         }
         if ($write && $changed && @file_put_contents($file, $output) === false) {
             throw new InputError($display . ': cannot be written');
@@ -462,44 +462,6 @@ trait CommandOutput
         } catch (CarveTreeError $error) {
             throw new InputError($error->getMessage(), 'ast-json-invalid');
         }
-    }
-
-    private static function firstChange(string $display, string $before, string $after): string
-    {
-        $old = explode("\n", $before);
-        $new = explode("\n", $after);
-        $at = 0;
-        $lines = count($old);
-        while ($at < $lines && $old[$at] === ($new[$at] ?? null)) {
-            $at++;
-        }
-        $shown = $at >= min(count($old), count($new)) ? max(0, min(count($old), count($new)) - 1) : $at;
-        $beforeLine = rtrim($old[$shown] ?? '', "\r");
-        $afterLine = rtrim($new[$shown] ?? '', "\r");
-        $plus = $at >= count($new) ? '+' : '+ ' . $afterLine;
-
-        return $display . ':' . ($shown + 1) . "\n- " . $beforeLine . "\n" . $plus . "\n";
-    }
-
-    private static function unified(string $display, string $before, string $after): string
-    {
-        $left = explode("\n", $before);
-        $right = explode("\n", $after);
-        if (str_ends_with($before, "\n")) {
-            array_pop($left);
-        }
-        if (str_ends_with($after, "\n")) {
-            array_pop($right);
-        }
-        $lines = ['--- a/' . $display, '+++ b/' . $display, '@@ -1,' . count($left) . ' +1,' . count($right) . ' @@'];
-        foreach ($left as $line) {
-            $lines[] = '-' . $line;
-        }
-        foreach ($right as $line) {
-            $lines[] = '+' . $line;
-        }
-
-        return implode("\n", $lines) . "\n";
     }
 
     /**

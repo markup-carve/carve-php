@@ -2139,14 +2139,59 @@ final class DataRules
         // reads the record being tested too, so it filters the candidates of this record.
         $guardSite = $site . '#guard';
         $this->lookupIndexes[$guardSite] ??= $this->lookupIndex($over, $expr, $record, $guard['key']);
-        $list = [];
-        foreach ($this->lookupIndexes[$guardSite][$key] ?? [] as $candidate) {
-            if (self::truthy($this->withItem($guard['test'], $record, $candidate))) {
-                $list[] = $candidate;
+        $list = $this->lookupIndexes[$guardSite][$key] ?? [];
+        $passes = fn (stdClass $candidate): bool => self::truthy($this->withItem($guard['test'], $record, $candidate));
+        $before = ($expr['before'] ?? false) === true;
+        $sided = $before || ($expr['after'] ?? false) === true;
+        $starts = $sided ? $this->lookupStarts[$guardSite][$key] ??= self::startsInOrder($list) : [];
+        if (($expr['all'] ?? false) === true || $starts === false) {
+            return $this->pick($expr, $record, $field, array_values(array_filter($list, $passes)), null);
+        }
+        $from = self::integer(isset($expr['from']) ? $this->value($expr['from'], $record) : $record->start ?? 0);
+        $at = $sided ? $this->position($starts, $from, $before) : 0;
+        $found = $this->firstPassing($list, $at, $before ? -1 : 1, $passes);
+
+        return $found === null ? NAN : $this->lookupField($field, $found);
+    }
+
+    /**
+     * The first candidate at or behind `$at` in the direction of `$step` that passes. Few are tested where most of them pass.
+     *
+     * @param array<\stdClass> $list
+     * @param int $at
+     * @param int $step
+     * @param \Closure(\stdClass): bool $passes
+     */
+    private function firstPassing(array $list, int $at, int $step, Closure $passes): ?stdClass
+    {
+        while (isset($list[$at]) && !$passes($list[$at])) {
+            $at += $step;
+        }
+
+        return $list[$at] ?? null;
+    }
+
+    /**
+     * The index of the last start before `$from`, or of the first one behind it.
+     *
+     * @param array<int> $starts In order.
+     * @param int $from
+     * @param bool $before
+     */
+    private function position(array $starts, int $from, bool $before): int
+    {
+        $low = 0;
+        $high = count($starts);
+        while ($low < $high) {
+            $mid = ($low + $high) >> 1;
+            if ($before ? $starts[$mid] < $from : $starts[$mid] <= $from) {
+                $low = $mid + 1;
+            } else {
+                $high = $mid;
             }
         }
 
-        return $this->pick($expr, $record, $field, $list, null);
+        return $before ? $low - 1 : $low;
     }
 
     /**
@@ -2264,18 +2309,7 @@ final class DataRules
                 ? self::startsInOrder($list)
                 : ($this->lookupStarts[$startsAt[0]][$startsAt[1]] ??= self::startsInOrder($list));
         if ($starts !== false) {
-            // The first record at or past `from` (before) or past it (after).
-            $low = 0;
-            $high = count($starts);
-            while ($low < $high) {
-                $mid = ($low + $high) >> 1;
-                if ($before ? $starts[$mid] < $from : $starts[$mid] <= $from) {
-                    $low = $mid + 1;
-                } else {
-                    $high = $mid;
-                }
-            }
-            $chosen = $list[$before ? $low - 1 : $low] ?? null;
+            $chosen = $list[$this->position($starts, $from, $before)] ?? null;
         } elseif ($before) {
             $chosen = null;
             foreach ($list as $candidate) {
