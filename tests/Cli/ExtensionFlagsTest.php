@@ -72,6 +72,15 @@ final class ExtensionFlagsTest extends TestCase
             'an unknown tabs mode' => [
                 ['render', '--extensions', '["carve.tabs"]', '--extension-options', '{"carve.tabs":{"mode":"x"}}', 'a.crv'],
             ],
+            'an unknown tabs mode for ast' => [
+                ['ast', '--extensions', '["carve.tabs"]', '--extension-options', '{"carve.tabs":{"mode":"x"}}', 'a.crv'],
+            ],
+            'an unknown tabs mode for lint' => [
+                ['lint', '--extensions', '["carve.tabs"]', '--extension-options', '{"carve.tabs":{"mode":"x"}}', 'a.crv'],
+            ],
+            'an unknown tabs mode for fmt' => [
+                ['fmt', '--extensions', '["carve.tabs"]', '--extension-options', '{"carve.tabs":{"mode":"x"}}', 'a.crv'],
+            ],
             'a command without the flag' => [['diagnostics', '--extensions', '[]', 'a.crv']],
             'an unknown option of carve.cite' => [
                 ['render', '--extensions', '["carve.cite"]', '--extension-options', '{"carve.cite":{"style":"apa"}}', 'a.crv'],

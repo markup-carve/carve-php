@@ -121,11 +121,6 @@ final class TypedMarkdownInlines
 
     private TypedMarkdownAutolinks $autolinkLines;
 
-    /**
-     * The profile of the export, unless it admits everything.
-     */
-    public ?TypedExportProfile $profile = null;
-
     public function __construct(
         private TypedMarkdownRun $run,
         private TypedMarkdownLeaves $leaves,
@@ -134,7 +129,7 @@ final class TypedMarkdownInlines
         $this->nodes = $run->nodes;
         $this->seams = new TypedMarkdownSeams($run->nodes);
         $this->underscores = new TypedMarkdownUnderscores($run->nodes);
-        $this->autolinkLines = new TypedMarkdownAutolinks($run->nodes);
+        $this->autolinkLines = new TypedMarkdownAutolinks($run);
         $this->refused = new TypedRefusedLinks($run, $leaves);
     }
 
@@ -145,7 +140,7 @@ final class TypedMarkdownInlines
     {
         $this->run->enter();
         $authored = $list;
-        $list = $this->profile === null ? $list : $this->refused->asText($list, $this->profile);
+        $list = $this->run->profile === null ? $list : $this->refused->asText($list, $this->run->profile);
         $inside = $this->level > 0;
         $previousPairs = $this->underscorePairs;
         $freeRoot = !$this->underscoreFree && $this->enterUnderscorePairs($list, $inside);
@@ -523,10 +518,12 @@ final class TypedMarkdownInlines
 
     private function inline(InlineContent $node): string
     {
-        if ($this->profile !== null && $node instanceof Node && !$this->profile->allowsInline($node)) {
-            $this->profile->degraded($node);
+        if ($this->run->profile !== null && $node instanceof Node && !$this->run->profile->allowsInline($node)) {
+            $this->run->profile->degraded($node);
 
-            return MarkdownSyntax::escapeText($this->profile->inlineText($node), $this->run->linkDepth > 0);
+            $text = $this->run->profile->inlineText($node);
+
+            return MarkdownSyntax::escapeText($text, $this->run->linkDepth > 0, autolinks: $this->autolinksOf($node));
         }
 
         return match (true) {
@@ -548,12 +545,7 @@ final class TypedMarkdownInlines
     {
         return match (true) {
             $node instanceof Strike => $this->delimitedNode($node, $node->children, $node->attrs, '~~', 'del'),
-            $node instanceof Delete => (string)preg_replace(
-                '/^(\p{White_Space}*)<del>/u',
-                '$1<del class="critic-delete">',
-                $this->delimitedNode($node, $node->children, $node->attrs, '~~', 'del', ['critic-delete']),
-                1,
-            ),
+            $node instanceof Delete => $this->delimitedNode($node, $node->children, $node->attrs, '~~', 'del', ['critic-delete']),
             $node instanceof Underline => $this->element('u', $node->children, $node->attrs),
             $node instanceof Subscript => $this->element('sub', $node->children, $node->attrs),
             $node instanceof Superscript => $this->element('sup', $node->children, $node->attrs),
@@ -690,7 +682,13 @@ final class TypedMarkdownInlines
         $this->starChildren = $delimiter === '*' || $delimiter === '**' ? $children : null;
         $this->combinedStrong = $delimiter === '*' && count($children) === 1 && $children[0] instanceof Strong;
         try {
-            return MarkdownSyntax::delimited($this->inlines($children), $delimiter, $tag);
+            $body = $this->inlines($children);
+            // The tildes would leave a space at the edge of a deletion, or an empty one, outside of it.
+            if ($node instanceof Delete && preg_match('/^(?:$|\p{White_Space})|\p{White_Space}$/uD', $body) === 1) {
+                return $this->nodes->htmlFallback($node, $body);
+            }
+
+            return MarkdownSyntax::delimited($body, $delimiter, $tag);
         } finally {
             $this->combinedStrong = $previousCombinedStrong;
             $this->starChildren = $previousChildren;

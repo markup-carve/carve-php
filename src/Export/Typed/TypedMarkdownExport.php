@@ -145,13 +145,14 @@ final class TypedMarkdownExport
         }
         if ($scan->includes) {
             $this->run->notes = new TypedNoteLabels($doc, $this->run->nodes, $this->listTables, $copyFiles);
+            $this->leaves->usedDefinitions = new TypedUsedDefinitions($doc, $this->run->notes, $copyFiles);
             foreach ($this->run->notes->definitions as $note) {
                 $this->run->reservedNoteKeys[$note->key] = true;
             }
         }
         $this->run->gfmNoteLabels = $this->gfmNoteLabels($doc, $scan, $copyFiles);
         $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables, $this->exporters, $this->profile);
-        $slugs->collect($doc, $scan, $this->run->notes);
+        $slugs->collect($doc, $scan, $this->run->notes, $copyFiles);
         $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         $this->unwrittenNoteMetadata($doc);
         $this->run->losses->settleAbbreviations($this->run->expansions);
@@ -228,7 +229,9 @@ final class TypedMarkdownExport
             return;
         }
         $this->profile = new TypedExportProfile($this->o->profile, $this->o, $doc, $this->leaves, $this->run->nodes, $this->run->losses);
-        $this->inline->profile = $this->profile;
+        $this->run->profile = $this->profile;
+        // The scan reads what the document holds, not the text of a degraded node.
+        $this->run->autolinkCandidates = true;
         $this->leaves->links = $this->profile->allowsType(NodeType::Link->value);
     }
 
@@ -241,10 +244,13 @@ final class TypedMarkdownExport
         if ($degraded === null) {
             return null;
         }
+        $autolinks = new TypedMarkdownAutolinks($this->run);
         $paragraphs = [];
         foreach ($degraded as $lines) {
             $paragraphs[] = implode("\\\n", array_map(
-                static fn (string $line): string => MarkdownSyntax::paragraphText(MarkdownSyntax::escapeText($line)),
+                static fn (string $line): string => MarkdownSyntax::paragraphText(
+                    MarkdownSyntax::escapeText($line, autolinks: $autolinks->ofText($line)),
+                ),
                 $lines,
             ));
         }

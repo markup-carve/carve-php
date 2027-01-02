@@ -99,7 +99,7 @@
     "testCorpusInputsMatchTheEngineExport  CC-108": "74327592019e2b6e6348d46d807ec13c7be2a0661314cc4d42ad5752d9776949",
     "testCorpusInputsMatchTheEngineExport  CC-109": "5ce53c809bd18879675bdf74403e84de2f716b849a75349b207aa219506165a0",
     "testCorpusInputsMatchTheEngineExport  CC-110": "0fd2eece021578c01f7ab1932f75e01b254dcd4744c792afceac1711db87ba95",
-    "testCorpusInputsMatchTheEngineExport  CC-111": "d1e49819d7bcfd10bf325f261521a515689cb2775edcaf91bf5f053037238bd4",
+    "testCorpusInputsMatchTheEngineExport  CC-111": "7195926b7727c7f94be816e51aae23edce67e871906b059c969c1c37a186bb11",
     "testCorpusInputsMatchTheEngineExport  CC-112": "4e1ba31ff2450fb7f012f2d233a1703bcf4b4b43c717ccad3589372883e1145b",
     "testCorpusInputsMatchTheEngineExport  CC-113": "1c33c18aec3e1819db87411493166b7d33c4ad3ef79b67260b19a2b8814206a9",
     "testCorpusInputsMatchTheEngineExport  CC-114": "e6507e7b321ffa8011b9188a6b9dcb9210e6860d1819b0306945f97c0d882340",
@@ -2070,7 +2070,7 @@
     "testCorpusInputsMatchTheEngineExport  syntax-blocks-219": "98b21fb24d80d30f92a56718a92eb9c8012a111efd724b31b610af29b6ba04a4",
     "testCorpusInputsMatchTheEngineExport  syntax-blocks-220": "45a6a9da4e4d3098f94b28007d1d34ab8471ec8ad37a2ed1f1e5ba2b966a881e",
     "testCorpusInputsMatchTheEngineExport  syntax-blocks-273": "7be60d6dc4fdaf8bfc55021fae0eacb1e1e88886e6f271ebf0247bf7b6c31ff0",
-    "testCorpusInputsMatchTheEngineExport  syntax-blocks-277": "5dfa5ecbd2278cdc04419ba73fc5cb791d5d8182afa5ad83140c3e7de5e75119",
+    "testCorpusInputsMatchTheEngineExport  syntax-blocks-277": "a56a633ad1121f94c9b1f41023814e782c0c1e34191fad3d00b487157e3e7879",
     "testCorpusInputsMatchTheEngineExport  syntax-blocks-229": "d9d0a1acca7ff26edac74066c5c3aac2e95b73f2a9a0c8dfa98ec6f859951041",
     "testCorpusInputsMatchTheEngineExport  syntax-blocks-239": "82a46cced4c82029e09f98720a73c6975eaf5a55c1539962b0c63498c96fde00",
     "testCorpusInputsMatchTheEngineExport  syntax-blocks-230": "110d96bf38088dbb09123d28ae3ad2ffab2de7e93fc62d9358ac000815dbb825",
@@ -2845,7 +2845,7 @@
         "suppressedDiagnostics": 0
     },
     "testScopedSnippetCopiesMatchTheEngineExport definition in an include 0": {
-        "output": "Out [a](/inside) and <abbr title=\"inner\">HTML</abbr>.\n",
+        "output": "[r]: /outer\n\nOut [a](/inside) and <abbr title=\"inner\">HTML</abbr>.\n",
         "diagnostics": [
             {
                 "code": "markdown-abbreviation-dropped",

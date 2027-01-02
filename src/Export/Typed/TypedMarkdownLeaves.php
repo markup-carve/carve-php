@@ -68,6 +68,11 @@ final class TypedMarkdownLeaves implements TypedXrefText
     public array $referenced = [];
 
     /**
+     * Set where the document holds an included file, whose keys are its own.
+     */
+    public ?TypedUsedDefinitions $usedDefinitions = null;
+
+    /**
      * The keys of the footnote definitions.
      *
      * @var array<string, true>
@@ -319,9 +324,9 @@ final class TypedMarkdownLeaves implements TypedXrefText
         return '<abbr title="' . MarkdownSyntax::escapeAttribute($expansion) . '">' . $term . '</abbr>';
     }
 
-    public function linkDefinition(LinkReferenceDefinition $node, bool $referenced): string
+    public function linkDefinition(LinkReferenceDefinition $node): string
     {
-        if ($referenced) {
+        if ($this->usedDefinitions?->has($node) ?? isset($this->referenced[$node->key])) {
             return '';
         }
         $allowed = $this->allowed(ExportText::stripBidi(MarkdownSyntax::clean($node->href)), $node);

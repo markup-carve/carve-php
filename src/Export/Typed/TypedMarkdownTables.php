@@ -10,9 +10,7 @@ use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
-use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
-use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
@@ -40,9 +38,10 @@ final class TypedMarkdownTables
 
     public function table(Table $node): string
     {
-        [$header, $rows] = $this->rows($node);
-        $width = max(count($node->columns), count($header ?? []), ...array_map('count', $rows ?: [[]]));
-        $fallback = $header === null ? $this->bodyAligns($node) : [];
+        $placed = new TypedTableSlots($node);
+        [$header, $rows] = $this->rows($placed);
+        $width = max(count($node->columns), $placed->width);
+        $fallback = $header === null ? $this->bodyAligns($placed) : [];
         $align = [];
         for ($at = 0; $at < $width; $at++) {
             $column = $node->columns[$at] ?? null;
@@ -66,54 +65,28 @@ final class TypedMarkdownTables
     }
 
     /**
-     * The rows of each section, and whether that is the head. A comment between rows writes nothing.
-     *
-     * @return array<array{0: \MarkupCarve\Carve\Ast\Node\TableRow, 1: bool}>
-     */
-    private function tableRows(Table $node): array
-    {
-        $rows = [];
-        foreach ($node->children as $section) {
-            if (!$section instanceof TableHead && !$section instanceof TableBody && !$section instanceof TableFoot) {
-                continue;
-            }
-            foreach ($section->children as $row) {
-                if ($row instanceof TableRow) {
-                    $rows[] = [$row, $section instanceof TableHead];
-                }
-            }
-        }
-
-        return $rows;
-    }
-
-    /**
      * Markdown::tableRows(): the first row when it is all header cells, and the others. A header row or cell further
-     * down, and a cell spanning more than one column or row, are reported. A span placeholder takes the engine path.
+     * down, and a cell spanning more than one column or row, are reported.
      *
      * @return array{0: array<string>|null, 1: array<array<string>>}
      */
-    private function rows(Table $node): array
+    private function rows(TypedTableSlots $placed): array
     {
         $header = null;
         $rows = [];
-        foreach ($this->tableRows($node) as [$row, $inHead]) {
-            $rowCells = $this->cells($row);
-            $isHeader = $rowCells !== [];
+        foreach ($placed->rows as $row) {
+            $isHeader = $row->cells !== [];
             // A joining span mark holds no header flag, but with the header mark it makes its row a head row (C2-B-174).
-            $hasHeaderCell = $inHead;
-            foreach ($rowCells as $cell) {
+            $hasHeaderCell = $row->group instanceof TableHead;
+            foreach ($row->cells as $cell) {
                 $hasHeaderCell = $hasHeaderCell || $cell->header;
                 $isHeader = $isHeader && ($cell->header || $cell->span !== null);
             }
             $first = $header === null && $rows === [];
             if ($isHeader && $hasHeaderCell && !$first) {
-                $this->run->losses->record($row, 'table-header-row-demoted', 'Wrote a header row as an ordinary row in Markdown');
+                $this->run->losses->record($row->row, 'table-header-row-demoted', 'Wrote a header row as an ordinary row in Markdown');
             }
-            $cells = [];
-            foreach ($rowCells as $cell) {
-                $cells[] = $this->cell($cell, $isHeader);
-            }
+            $cells = $this->cells($row, $isHeader);
             if ($isHeader && $first) {
                 $header = $cells;
             } else {
@@ -125,34 +98,35 @@ final class TypedMarkdownTables
     }
 
     /**
-     * The cells of a row; any other node takes the engine path.
+     * The text of each slot of a row; a slot that a cell to the left or above covers is empty.
      *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     *
-     * @return array<\MarkupCarve\Carve\Ast\Node\TableCell>
+     * @return array<string>
      */
-    private function cells(TableRow $row): array
+    private function cells(TypedPlacedRow $row, bool $isHeader): array
     {
-        $cells = [];
-        foreach ($row->children as $cell) {
-            if (!$cell instanceof TableCell) {
-                throw new UnsupportedNode();
+        $rowHeads = $row->group instanceof TableBody ? $row->group->rowHeadColumns ?? 0 : 0;
+        $written = [];
+        foreach ($row->cells as $at => $cell) {
+            for ($slot = count($written); $slot < $row->slots[$at]; $slot++) {
+                $written[] = '';
             }
-            $cells[] = $cell;
+            // C2-H-056: a cell that starts in a row header column is a header cell too.
+            $header = $cell->header || ($cell->span === null && $row->columns[$at] < $rowHeads);
+            $written[] = $this->cell($cell, $header && !$isHeader);
         }
 
-        return $cells;
+        return $written;
     }
 
     /**
      * Markdown::tableCells() for one cell.
      */
-    private function cell(TableCell $cell, bool $headerRow): string
+    private function cell(TableCell $cell, bool $demoted): string
     {
         if (($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1 || $this->listTables->isSpanMark($cell)) {
             $this->run->losses->record($cell, 'table-span-flattened', 'Flattened a spanned table cell while rendering markdown');
         }
-        if (!$headerRow && $cell->header) {
+        if ($demoted) {
             $this->run->losses->record($cell, 'table-header-cell-demoted', 'Wrote a header cell as an ordinary cell in Markdown');
         }
 
@@ -164,12 +138,12 @@ final class TypedMarkdownTables
      *
      * @return array<int, string|null>
      */
-    private function bodyAligns(Table $node): array
+    private function bodyAligns(TypedTableSlots $placed): array
     {
         $aligns = [];
-        foreach ($this->tableRows($node) as [$row]) {
-            foreach ($row->children as $at => $cell) {
-                $aligns[$at] ??= $cell instanceof TableCell ? $cell->align?->value : null;
+        foreach ($placed->rows as $row) {
+            foreach ($row->cells as $at => $cell) {
+                $aligns[$row->slots[$at]] ??= $cell->align?->value;
             }
         }
 
@@ -178,8 +152,8 @@ final class TypedMarkdownTables
 
     private function cellText(TableCell $cell): string
     {
-        foreach ($this->listTables->captionHosts($cell) as $host) {
-            $this->run->losses->record($host, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
+        foreach ($this->listTables->flattenedLosses($cell) as [$node, $lost]) {
+            $this->run->losses->record($node, 'markdown-' . $lost . '-flattened', 'Flattened a ' . $lost . ' in Markdown');
         }
         $this->inline->singleLine++;
         $inCell = $this->inline->inCell;

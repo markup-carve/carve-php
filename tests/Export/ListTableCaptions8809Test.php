@@ -42,6 +42,11 @@ final class ListTableCaptions8809Test extends TestCase
                 "| c Listing 1: L \\| a \\| \\| --- \\| \\| b \\| | x |\n",
                 1,
             ],
+            'a nested list table' => [
+                "- - a\n  - ::: list-table \"Do *not* renew\"\n    - - Phone\n      - Email\n    :::\n",
+                "| a | Phone Email Do **not** renew |\n",
+                1,
+            ],
             'numbers' => [
                 "- - ```\n    c\n    ```\n    ^ Listing #: L\n  - ```\n    d\n    ```\n    ^ Listing #: M\n",
                 "| c Listing 1: L | d Listing 2: M |\n",
@@ -62,6 +67,30 @@ final class ListTableCaptions8809Test extends TestCase
                 array_fill(0, $losses, 'markdown-caption-flattened'),
                 $result->codes(),
             );
+        }
+    }
+
+    public function testADivKeepsItsTitleAndLabel(): void
+    {
+        $source = "::: list-table\n- - Team\n  - ::: offer \"Do not renew\" [Later]\n    Contact support.\n    :::\n:::\n";
+        foreach ([[ListTable::bundle()], []] as $extensions) {
+            $result = (new MarkdownExporter())->export(Carve::parse($source, new Options(extensions: $extensions)));
+
+            self::assertSame("|  |  |\n| --- | --- |\n| Team | **Do not renew** **Later** Contact support. |\n", $result->output);
+            self::assertSame(['markdown-container-flattened'], $result->codes());
+        }
+    }
+
+    public function testTheAlignmentsAreReadWholeOrNotAtAll(): void
+    {
+        $none = '| --- | --- |';
+        $rules = ['right, left' => '| ---: | :--- |', 'right,x' => $none, 'Right,left' => $none, 'right,' => $none];
+        foreach ($rules as $aligns => $rule) {
+            $source = '{aligns="' . $aligns . "\"}\n::: list-table\n- - a\n  - b\n:::\n";
+            foreach ([[ListTable::bundle()], []] as $extensions) {
+                $tree = Carve::parse($source, new Options(extensions: $extensions));
+                self::assertSame("|  |  |\n" . $rule . "\n| a | b |\n", Carve::writeTo('markdown', $tree));
+            }
         }
     }
 }

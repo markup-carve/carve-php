@@ -126,7 +126,7 @@ trait TypedMarkdownBlocks
                 => $this->attributed($node, $node->attrs, fn (): string => $this->flattened->carriedFigure($node)),
             $node instanceof RawBlock => $this->flattened->rawBlock($node),
             $node instanceof LinkReferenceDefinition
-                => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
+                => $this->leaves->linkDefinition($node),
             $node instanceof AbbreviationDef => $this->abbreviationDefinition($node),
             $node instanceof LeafExtension => $this->leafExtension($node),
             $node instanceof Frontmatter => $this->metadataBlock($node),
@@ -252,7 +252,7 @@ trait TypedMarkdownBlocks
         $this->attributesLoss($node, $node->attrs);
         $content = MarkdownSyntax::clean($node->value);
         $info = $this->fenceInfo($node);
-        $delimiter = CodeFence::safe($this->expandedTabs($content), str_contains($info, '`') ? '~' : '`');
+        $delimiter = CodeFence::safe($this->expandedTabs($content), str_contains($info, '`') ? '~' : '`', ' {0,3}');
         $body = $content === '' || str_ends_with($content, "\n") ? $content : $content . "\n";
         $separator = $delimiter[0] === '~' && str_starts_with($info, '~') ? ' ' : '';
 
