@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Autolink;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
@@ -15,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Export\MarkdownAutolinks;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
 
 /**
  * MarkdownAutolinks over readonly inlines: the byte positions of literal text that would open a GFM autolink.
@@ -30,8 +32,11 @@ final class TypedMarkdownAutolinks
      */
     private array $spots = [];
 
-    public function __construct(private TypedMarkdownNodes $nodes)
+    private TypedMarkdownNodes $nodes;
+
+    public function __construct(private TypedMarkdownRun $run)
     {
+        $this->nodes = $run->nodes;
     }
 
     /**
@@ -60,12 +65,45 @@ final class TypedMarkdownAutolinks
     }
 
     /**
+     * The escapes of one line of text that no inline node holds.
+     *
+     * @return array<int, true>|null
+     */
+    public function ofText(string $text): ?array
+    {
+        $line = MarkdownSyntax::clean($text);
+        if (!MarkdownAutolinks::isCandidate($line)) {
+            return null;
+        }
+        preg_match_all('/[:.@]/', $line, $matches, PREG_OFFSET_CAPTURE);
+        $escapes = [];
+        foreach ($matches[0] as [, $at]) {
+            if (MarkdownAutolinks::opensAutolink($line, $at)) {
+                $escapes[$at] = true;
+            }
+        }
+
+        return $escapes === [] ? null : $escapes;
+    }
+
+    /**
+     * The text of a node that the profile does not admit.
+     */
+    private function degradedText(InlineContent $node): ?string
+    {
+        $profile = $this->run->profile;
+
+        return $profile === null || !$node instanceof Node || $profile->allowsInline($node)
+            ? null : MarkdownSyntax::clean($profile->inlineText($node));
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
      */
     private function hasCandidate(array $list): bool
     {
         foreach ($list as $node) {
-            $value = $this->nodes->candidateText($node);
+            $value = $this->degradedText($node) ?? $this->nodes->candidateText($node);
             $inner = $value !== null ? [] : ($this->nodes->extensions && $node instanceof InlineExtension
                 ? $this->nodes->extensionContent($node) : $this->nodes->children($node) ?? []);
             if ($value !== null ? MarkdownAutolinks::isCandidate($value) : $this->hasCandidate($inner)) {
@@ -104,7 +142,7 @@ final class TypedMarkdownAutolinks
 
     private function addInline(InlineContent $node): void
     {
-        $value = $this->nodes->literal($node);
+        $value = $this->degradedText($node) ?? $this->nodes->literal($node);
         if ($value !== null) {
             $this->addLiteral($node, $value);
 

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\TableColumn;
 use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Export\Typed\TypedTableSlots;
 
 /**
  * C2-T-074: one walk of the table matrix over a tree for one target.
@@ -103,7 +104,8 @@ final class TableAssessment
             $table->children,
             static fn (Node $group): bool => $group instanceof TableHead || $group instanceof TableBody || $group instanceof TableFoot,
         );
-        $aligns = $heads->markdownAlignments($table);
+        $placed = new TypedTableSlots($table);
+        $aligns = $heads->markdownAlignments($table, $placed);
         $rowsSeen = 0;
         foreach ($groups as $at => $group) {
             $groupPath = $path . '/children/' . $at;
@@ -118,7 +120,16 @@ final class TableAssessment
                 }
                 $firstHeader = $this->markdown && $rowsSeen === 0 && $heads->fullHeader($row);
                 $rowPath = $groupPath . '/children/' . $rowAt;
-                $columns = $this->cells->row($row, $rowPath, $firstHeader, $rowHeads, $group instanceof TableHead, $aligns, $covered);
+                $columns = $this->cells->row(
+                    $row,
+                    $rowPath,
+                    $firstHeader,
+                    $rowHeads,
+                    $group instanceof TableHead,
+                    $aligns,
+                    $covered,
+                    $placed->rows[$rowsSeen]->slots,
+                );
                 $this->fallbacks($row, $columns);
                 $rowsSeen++;
             }

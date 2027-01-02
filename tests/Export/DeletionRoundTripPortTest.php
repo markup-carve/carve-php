@@ -20,12 +20,24 @@ final class DeletionRoundTripPortTest extends TestCase
         self::assertSame("a <del class=\"critic-delete\"> </del> b\n", Carve::writeTo('markdown', Carve::parse($source)));
     }
 
+    public function testDeletionWithASpaceAtItsEdgeOrWithNoTextWritesTheElement(): void
+    {
+        $expected = [
+            'x{- text -}y' => 'x<del class="critic-delete"> text </del>y',
+            'x {- b-} {-c -} y' => 'x <del class="critic-delete"> b</del> <del class="critic-delete">c </del> y',
+            'x{-{% c %}-}y' => 'x<del class="critic-delete"></del>y',
+        ];
+        foreach ($expected as $source => $markdown) {
+            self::assertSame($markdown . "\n", Carve::writeTo('markdown', Carve::parse($source)));
+        }
+    }
+
     public function testHardBreakFallbackKeepsDeletionClassAfterLeadingSpace(): void
     {
         $source = "a {- x\\\n -} b";
 
         self::assertStringContainsString(
-            '~~x<br>~~',
+            '<del class="critic-delete"> x<br></del>',
             Carve::writeTo('markdown', Carve::parse($source)),
         );
     }

@@ -212,8 +212,14 @@ final class TypedMarkdownScan
             $this->numbered = true;
         } elseif ($node instanceof IncludeNode) {
             $this->includes = $this->includes || $node->children !== null;
-        } elseif (!$this->run->autolinkCandidates && $node instanceof InlineContent) {
-            $value = $this->run->nodes->candidateText($node);
+        } elseif (!$this->run->autolinkCandidates) {
+            $value = match (true) {
+                $node instanceof InlineContent => $this->run->nodes->candidateText($node),
+                // A flattened cell writes the label of a container as text.
+                $node instanceof Div => $node->groupLabel,
+                $node instanceof BlockExtension => (new TypedListTableTitle())->label($node),
+                default => null,
+            };
             $this->run->autolinkCandidates = $value !== null && MarkdownAutolinks::isCandidate($value);
         }
     }
@@ -240,27 +246,6 @@ final class TypedMarkdownScan
         }
 
         return $out;
-    }
-
-    /**
-     * The keys of the footnotes that a node refers to.
-     *
-     * @return array<string>
-     */
-    public function noteKeys(Document $doc, object $root, TypedMarkdownListTable $listTables): array
-    {
-        $keys = [];
-        $walker = new NodeWalker($doc);
-        $pending = [$root];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            if ($node instanceof FootnoteRef) {
-                $keys[] = $node->key;
-            }
-            array_push($pending, ...$this->writtenKids($node, $walker, $listTables));
-        }
-
-        return $keys;
     }
 
     /**

@@ -89,6 +89,11 @@ final class TypedTextExport
      */
     private array $referenced = [];
 
+    /**
+     * Set where the document holds an included file, whose keys are its own.
+     */
+    private ?TypedUsedDefinitions $usedDefinitions = null;
+
     private int $listDepth = 0;
 
     private int $indentBase = 0;
@@ -144,6 +149,8 @@ final class TypedTextExport
         $this->inline = new TypedTextInlines($this->o, $this->target, $doc, $scan->footnotes, $losses, $nodes, $this->exporters);
         $this->inline->abbreviationDefs = $scan->abbreviationDefs;
         $this->inline->notes = $scan->includes ? new TypedNoteLabels($doc, $nodes, null, $copyFiles) : null;
+        $this->usedDefinitions = $this->inline->notes === null
+            ? null : new TypedUsedDefinitions($doc, $this->inline->notes, $copyFiles);
         if ($uses || $scan->snippetDefinitions || $nodes->extensions) {
             $refs = new TypedMarkdownCopyRefs($doc, $this->o);
             $this->inline->targets = new TypedMarkdownTargets(new TypedMarkdownSnippets($doc, $refs), $doc);
@@ -685,7 +692,7 @@ final class TypedTextExport
 
     private function linkDefinition(LinkReferenceDefinition $node): string
     {
-        if (isset($this->referenced[$node->key])) {
+        if ($this->usedDefinitions?->has($node) ?? isset($this->referenced[$node->key])) {
             return '';
         }
         $href = $this->inline->destination(ExportText::stripBidi($this->inline->clean($node->href)), $node);

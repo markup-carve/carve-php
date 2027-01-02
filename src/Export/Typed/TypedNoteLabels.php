@@ -7,10 +7,12 @@ namespace MarkupCarve\Carve\Export\Typed;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
@@ -104,6 +106,11 @@ final class TypedNoteLabels
      */
     private array $queued = [];
 
+    /**
+     * Whether an exporter writes a node that the walk met, so the references there are unknown before it runs.
+     */
+    public bool $exported = false;
+
     private TypedNoteFile $top;
 
     private NodeWalker $walker;
@@ -115,12 +122,17 @@ final class TypedNoteLabels
      *   fallback of a list table.
      * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet copy
      *   (C2-N-092).
+     * @param bool $pageOrder Reads the references as Markdown writes them: the caption of a list table behind its rows,
+     *   and none in a long description.
+     * @param \MarkupCarve\Carve\Export\Typed\TypedExporters|null $exporters Set to fill `$exported`.
      */
     public function __construct(
         private Document $doc,
         private TypedMarkdownNodes $nodes,
         private ?TypedMarkdownListTable $listTables,
         private ?TypedCopyFiles $copyFiles,
+        private bool $pageOrder = false,
+        private ?TypedExporters $exporters = null,
     ) {
         $this->walker = new NodeWalker($doc);
         $this->top = $this->file($doc->children, null);
@@ -263,9 +275,15 @@ final class TypedNoteLabels
                 if ($node instanceof IncludeNode && $node->children !== null) {
                     $file = $this->included[spl_object_id($node)] ??= $this->file($node->children, $file);
                 }
+                $this->exported = $this->exported || $this->isExported($node);
                 $this->push($pending, $this->written($node), $file);
             }
         }
+    }
+
+    private function isExported(Node $node): bool
+    {
+        return ($node instanceof BlockExtension || $node instanceof InlineExtension) && $this->exporters?->has($node) === true;
     }
 
     /**
@@ -314,13 +332,13 @@ final class TypedNoteLabels
 
     /**
      * The nodes below a node that the export writes, in source order; the caption of a list table comes first
-     * (C2-H-087).
+     * (C2-H-087), unless `$pageOrder` is set.
      *
      * @return array<object>
      */
-    private function written(Node $node): array
+    public function written(Node $node): array
     {
-        if ($node instanceof SnippetDefinition) {
+        if ($node instanceof SnippetDefinition || $this->isHidden($node)) {
             return [];
         }
         if ($node instanceof InlineExtension) {
@@ -329,8 +347,15 @@ final class TypedNoteLabels
         if ($node instanceof LeafExtension) {
             return $node->children;
         }
+        if ($this->pageOrder && $node instanceof Div && $this->listTables?->rows($node) !== null) {
+            return [...$node->children, ...$node->title ?? []];
+        }
         if ($node instanceof BlockExtension) {
             if ($this->listTables?->rows($node) !== null) {
+                if ($this->pageOrder) {
+                    return $this->listTables->slots($node);
+                }
+
                 return [...(new TypedListTableTitle())->caption($node), ...$node->slots->items['rows'] ?? []];
             }
 
@@ -341,6 +366,14 @@ final class TypedNoteLabels
         } catch (UnsupportedNode) {
             return $this->walker->children($node);
         }
+    }
+
+    /**
+     * Whether the walk skips what is below a node; Markdown writes no long description.
+     */
+    private function isHidden(Node $node): bool
+    {
+        return $this->pageOrder && $node instanceof Image;
     }
 
     private function reach(FootnoteRef $node, TypedNoteFile $file): void

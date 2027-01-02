@@ -100,15 +100,15 @@ final class TypedExportResolveTest extends TestCase
         return [
             'definition outside, use inside' => [
                 "{\$s}: out [k] HTML ![i][k]\n\n{{ inner.crv }}\n\n[k]: /top\n\n*[HTML]: Top\n",
-                "out [k](/top) <abbr title=\"Top\">HTML</abbr> ![i](/top) in inner.\n",
+                "out [k](/top) <abbr title=\"Top\">HTML</abbr> ![i](/top) in inner.\n\n[k]: /inner\n",
             ],
             'definition inside, use outside' => [
                 "{{ def.crv }}\n\n{{ \$s }} top.\n\n[k]: /top\n\n*[HTML]: Top\n",
-                "in [k](/def) <abbr title=\"Def\">HTML</abbr> top.\n",
+                "in [k](/def) <abbr title=\"Def\">HTML</abbr> top.\n\n[k]: /top\n",
             ],
             'definition in one include, use in a sibling include' => [
                 "{{ def.crv }}\n\n{{ inner.crv }}\n\n[k]: /top\n",
-                "in [k](/def) <abbr title=\"Def\">HTML</abbr> in inner.\n",
+                "in [k](/def) <abbr title=\"Def\">HTML</abbr> in inner.\n\n[k]: /inner\n\n[k]: /top\n",
             ],
         ];
     }
@@ -305,7 +305,7 @@ final class TypedExportResolveTest extends TestCase
             ],
             'a head cell after a spanning one' => [
                 [$table],
-                "| ab | c |  |\n| --- | --- | ---: |\n| 1 | 2 | 3 |\n",
+                "| ab |  | c |\n| --- | --- | ---: |\n| 1 | 2 | 3 |\n",
             ],
             'an extension in a container title' => [
                 [['type' => 'admonition', 'kind' => 'note', 'title' => [$extension], 'children' => [$paragraph([$text('body')])]]],
