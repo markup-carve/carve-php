@@ -54,14 +54,17 @@ trait TableWriterRules4
                 return [];
             }
             $target = $this->nodeAt($cell, $path, $wrap->path);
-            if ($target !== null && !$target instanceof ReadonlyText) {
+            if ($target === null) {
+                return [];
+            }
+            if (!$target instanceof ReadonlyText) {
                 // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content,
                 // behind text that ends in the joining space or behind a hard break.
                 if ($wrap->offset !== 0 || isset($starts[$wrap->path]) || !$this->startsFragment($cell, $path, $wrap->path)) {
                     return [];
                 }
                 $starts[$wrap->path] = true;
-            } elseif ($target !== null && !$this->joinsText($cell, $path, $target, $wrap)) {
+            } elseif (!$this->joinsText($cell, $path, $target, $wrap)) {
                 return [];
             } else {
                 $points[] = [$wrap->path, $wrap->offset];
@@ -78,8 +81,8 @@ trait TableWriterRules4
 
     /**
      * Whether the recorded break still has its joining space, without which the split would drop a byte of an edited text.
-     * Below a row that the cell spans, the fragment also has to read back with the text before it: no other blank at the
-     * break, and a text starts a fragment only where its place does (C2-L-021).
+     * The fragment also has to read back with the text before it: no other blank at the break, and a text starts a
+     * fragment only where its place does (C2-L-021).
      */
     private function joinsText(Node $cell, string $path, Node $text, LayoutWrap $wrap): bool
     {
@@ -87,9 +90,6 @@ trait TableWriterRules4
         $offset = $wrap->offset;
         if ($offset > 0 && ($value[$offset - 1] ?? '') !== ' ') {
             return false;
-        }
-        if (($wrap->row ?? 0) === 0) {
-            return true;
         }
         if (strspn($value, " \t", $offset) > 0 || ($offset > 1 && strspn($value, " \t", $offset - 2, 1) > 0)) {
             return false;

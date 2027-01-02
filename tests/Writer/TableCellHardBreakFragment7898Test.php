@@ -114,7 +114,7 @@ final class TableCellHardBreakFragment7898Test extends TestCase
     }
 
     /**
-     * C2-L-006, C2-L-021: below a covered row, a fragment that would not read back with the text before it is joined.
+     * C2-L-006, C2-L-021: a fragment that would not read back with the text before it is joined.
      */
     public function testAnEditedFragmentThatWouldNotReadBackIsJoined(): void
     {
@@ -124,6 +124,8 @@ final class TableCellHardBreakFragment7898Test extends TestCase
             [
                 ["| a |\n| ^ |\n+ b |\n", [$text('a  b')], "| a  b |\n| ^ |\n+ |\n"],
                 ["| ab |\n| ^ |\n+ b |\n", [$text('a  b')], "| a  b |\n| ^ |\n+ |\n"],
+                ["| a |\n+ b |\n", [$text('a  b')], "| a  b |\n+ |\n"],
+                ["| a\\ |\n+ b |\n", [$text('ab')], "| ab |\n+ |\n"],
                 ["| a\\ |\n| ^ |\n+ b |\n", [$text('a'), $strong, $text('b')], "| a{*c*}b |\n| ^ |\n+ |\n"],
             ] as [$source, $children, $expected]
         ) {
