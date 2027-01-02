@@ -43,17 +43,20 @@ trait TableWriterRules4
         $lines = [];
         $points = [];
         $starts = [];
+        $blanks = [];
+        $last = [0, 0, 0];
         foreach ($wraps as $wrap) {
             $line = $wrap->line;
             $row = $wrap->row ?? 0;
             $col = $wrap->col ?? 0;
-            [$lastLine, $lastCol, $lastRow] = end($lines) ?: [0, 0, 0];
             if (
-                $col < 0 || $col >= $covers || $line < 1 || [$line, $row, $col] <= [$lastLine, $lastRow, $lastCol]
+                $col < 0 || $col >= $covers || $line < 1 || [$line, $row, $col] <= $last
+                || !str_starts_with($wrap->path, $path . '/')
                 || !($row === 0 ? $line <= $below : $this->covered?->holds($row, $line, $column, $covers))
             ) {
                 return [];
             }
+            $last = [$line, $row, $col];
             $target = $this->nodeAt($cell, $path, $wrap->path);
             if ($target !== null && !$target instanceof ReadonlyText) {
                 // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content,
@@ -62,9 +65,14 @@ trait TableWriterRules4
                     return [];
                 }
                 $starts[$wrap->path] = true;
-            } elseif ($target !== null && !$this->joinsText($cell, $path, $target, $wrap)) {
-                continue;
             } else {
+                if ($target !== null) {
+                    $value = $this->w->read->value($target);
+                    $blanks[$wrap->path] ??= strspn($value, " \t");
+                    if (!$this->joinsText($cell, $path, $value, $wrap, $blanks[$wrap->path])) {
+                        continue;
+                    }
+                }
                 $points[] = [$wrap->path, $wrap->offset];
             }
             $lines[] = [$line, $col, $row];
@@ -81,19 +89,18 @@ trait TableWriterRules4
      * Whether the recorded break still has its joining space, without which the split would drop a byte of an edited text.
      * The fragment also has to read back with the text before it: no other blank at the break, and a text starts a
      * fragment only where its place does (C2-L-021). Behind a line comment or a hard break the line has to end, whatever
-     * follows.
+     * follows. `$blank` is the length of the spaces and tabs that start the value.
      */
-    private function joinsText(Node $cell, string $path, Node $text, LayoutWrap $wrap): bool
+    private function joinsText(Node $cell, string $path, string $value, LayoutWrap $wrap, int $blank): bool
     {
-        $value = $this->w->read->value($text);
         $offset = $wrap->offset;
         if ($offset > 0 && ($value[$offset - 1] ?? '') !== ' ') {
             return false;
         }
-        if (strspn($value, " \t", 0, $offset) === $offset && $this->endsLine($cell, $path, $wrap->path)) {
+        if ($offset <= $blank && $this->endsLine($cell, $path, $wrap->path)) {
             return true;
         }
-        if (strspn($value, " \t", $offset) > 0 || ($offset > 1 && strspn($value, " \t", $offset - 2, 1) > 0)) {
+        if (strspn($value, " \t", $offset, 1) > 0 || ($offset > 1 && strspn($value, " \t", $offset - 2, 1) > 0)) {
             return false;
         }
 
@@ -105,7 +112,7 @@ trait TableWriterRules4
         $cut = (int)strrpos($at, '/') + 1;
         $before = $this->nodeAt($cell, $path, substr($at, 0, $cut) . ((int)substr($at, $cut) - 1));
 
-        return $before instanceof HardBreak || $before instanceof Comment;
+        return $before instanceof HardBreak || ($before instanceof Comment && $this->w->read->form($before) !== 'braced');
     }
 
     /**
