@@ -179,6 +179,13 @@ final class FenceOptions8344Test extends TestCase
         self::assertLessThan(1_048_576, memory_get_peak_usage() - $held);
     }
 
+    public function testABlockThatTurnsIntoAnotherDiffersInItsOwnRange(): void
+    {
+        $before = new FenceTree("- a\n\nb\n");
+
+        self::assertSame([[0, 3]], $before->differences(new FenceTree("a\n\nb\n"), []));
+    }
+
     /**
      * The tree without places and without the attributes of its code blocks.
      */

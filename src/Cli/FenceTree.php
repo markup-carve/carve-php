@@ -87,13 +87,13 @@ final class FenceTree
      */
     private function compareObjects(object $before, object $after, array $around): void
     {
+        $pos = $this->value($before, 'pos');
+        $around = $pos instanceof Position ? [$pos->startOffset, $pos->endOffset] : $around;
         if ($before::class !== $after::class) {
             $this->differing[] = $around;
 
             return;
         }
-        $pos = $this->value($before, 'pos');
-        $around = $pos instanceof Position ? [$pos->startOffset, $pos->endOffset] : $around;
         $parts = $before instanceof CodeBlock ? $this->expected[$around[0]] ?? [] : [];
         foreach ($this->names[$before::class] ??= array_keys(get_object_vars($before)) as $name) {
             if ($name === 'attrs' && $before instanceof CodeBlock) {
