@@ -50,7 +50,7 @@ final readonly class DiffMarkup
      *
      * @var string
      */
-    private const HTML_TAG = '~</?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>~';
+    private const HTML_TAG = '~</?[A-Za-z](?:[^>"\']++|"[^"]*"|\'[^\']*\')*>~';
 
     /**
      * @var array<string>
@@ -208,6 +208,27 @@ final readonly class DiffMarkup
     public function markInside(DiffStepKind $kind, string $html): string
     {
         return $this->withInside($html, $this->mark($kind, $this->inside($html)));
+    }
+
+    /**
+     * The text of a cell that holds a paragraph. C2-H-200: in a supplied tree it keeps its own element.
+     */
+    public function withParagraphText(string $html, string $text): string
+    {
+        $content = $this->inside($html);
+
+        return $this->withInside($html, preg_match('/^<p[\s>]/', $content) ? $this->withInside($content, $text) : $text);
+    }
+
+    /**
+     * A table cell on one side only. An empty one is marked too, since its element stays.
+     */
+    public function markCell(DiffStepKind $kind, string $html): string
+    {
+        $inside = $this->inside($html);
+        $empty = $kind === DiffStepKind::Old ? self::DEL . '</del>' : self::INS . '</ins>';
+
+        return $this->withInside($html, $inside === '' ? $empty : $this->mark($kind, $inside));
     }
 
     /**

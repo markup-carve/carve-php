@@ -105,7 +105,7 @@ final class PatchEntryReader
      */
     public function value(stdClass|array|string|float|int|bool|null $value): PatchValue
     {
-        return new PatchValue(json_encode($value, self::FLAGS, PatchValue::DEPTH));
+        return new PatchValue((new TreeNumbers())->text($value, self::FLAGS, PatchValue::DEPTH));
     }
 
     /**

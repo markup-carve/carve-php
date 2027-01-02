@@ -205,7 +205,7 @@ final class GfmAssessments
         $starts = [];
         for ($line = $start; $line < $start + $span; $line++) {
             $text = $lines[$line - 1] ?? '';
-            if (preg_match('/\A[ \t>]*(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)*\[(?:[^\]\\\\]|\\\\.)*\]:/', $text) === 1) {
+            if (preg_match('/\A[ \t>]*(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)*\[(?:[^\]\\\\]++|\\\\.)*\]:/', $text) === 1) {
                 $starts[] = $line;
             }
         }

@@ -21,7 +21,7 @@ final class TextPopEnds
     private const INSIDE_POPPABLE = '[ \t\n\f\r]+'
         . '|&(?:#0*(?:9|1[02]|32)(?![0-9]);?|#[xX]0*(?:9|[aAcC]|20)(?![0-9a-fA-F]);?|(?-i:Tab;|NewLine;))|'
         . SourceLocations::MARKUP_TOKEN . '|<!--(?:-?>|.*?(?:--!?>|\z))|<[!?][^>]*(?:>|\z)|<\/>'
-        . '|<\/?[A-Za-z](?:[^>"\']|"[^"]*(?:"|\z)|\'[^\']*(?:\'|\z))*\z';
+        . '|<\/?[A-Za-z](?:[^>"\']++|"[^"]*(?:"|\z)|\'[^\']*(?:\'|\z))*\z';
 
     /**
      * Start tags the HTML parser handles without popping a head or colgroup.

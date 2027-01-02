@@ -14,7 +14,8 @@ final class DjotFrontmatter
     /**
      * @var string
      */
-    private const ENVELOPE = '/\A\x{FEFF}?---(?:[ \t]+yaml)?[ \t]*(?:\r\n?|\n)(?:[^\r\n]*(?:\r\n?|\n))*?---[ \t]*(?:\r\n?|\n|\z)/iu';
+    private const ENVELOPE = '/\A\x{FEFF}?---(?:[ \t]+yaml)?[ \t]*(?:\r\n?|\n)'
+        . '(?:(?!---[ \t]*(?:[\r\n]|\z))[^\r\n]*+(?:\r\n?|\n))*+---[ \t]*(?:\r\n?|\n|\z)/iu';
 
     /**
      * @var string

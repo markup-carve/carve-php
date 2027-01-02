@@ -44,4 +44,18 @@ final class GfmFrontmatter7197Test extends TestCase
             }
         }
     }
+
+    /**
+     * More lines than the pattern of the envelope can hold on the stack of PCRE.
+     */
+    #[DataProvider('dialects')]
+    public function testLongFrontmatterStays(string $from): void
+    {
+        $value = str_repeat("key: value\n", 30000);
+        foreach (['---', '---yaml', '--- yaml'] as $opener) {
+            $document = ImportTree::array(Carve::importDocument("{$opener}\n{$value}---\n\nBody.\n", ...Opts::import(['from' => $from])));
+            self::assertSame(['frontmatter', 'paragraph'], array_column($document['children'], 'type'), $opener);
+            self::assertSame($value, $document['children'][0]['value'], $opener);
+        }
+    }
 }

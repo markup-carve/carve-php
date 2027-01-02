@@ -614,7 +614,9 @@ final class HtmlImporter
      */
     private static function bodyOpenerAttributes(string $html): array
     {
-        $html = (string)preg_replace('/<!--.*?(?:-->|$)|<(script|style|textarea|title)\b.*?(?:<\/\1\s*>|$)/is', '', $html);
+        $comment = '<!--(?:[^-]++|-(?!->))*+(?:-->)?';
+        $rawText = '<(script|style|textarea|title)\b(?:[^<]++|<(?!\/\1\s*>))*+(?:<\/\1\s*>)?';
+        $html = (string)preg_replace('/' . $comment . '|' . $rawText . '/i', '', $html);
         preg_match_all('/<body\b([^>]*)>/i', $html, $openers);
         $values = [];
         foreach ($openers[1] as $opener) {

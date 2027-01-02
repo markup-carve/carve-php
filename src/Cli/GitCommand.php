@@ -91,7 +91,7 @@ final class GitCommand
     {
         $value = (new SemanticTree(foldWraps: true))->of((new TreeJsonValue())->of($tree), true);
 
-        return Carve::decodeTree((new TreeNumbers())->shortest(json_encode($value, JSON_THROW_ON_ERROR, DeepJson::DEPTH)));
+        return Carve::decodeTree((new TreeNumbers())->text($value, JSON_THROW_ON_ERROR, DeepJson::DEPTH));
     }
 
     private function side(string $path): Document

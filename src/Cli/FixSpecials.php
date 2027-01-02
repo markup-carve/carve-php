@@ -36,7 +36,7 @@ final class FixSpecials
     /**
      * The edit of an entry whose rule needs that state, or null.
      *
-     * @return array{int, int, string, string}|null
+     * @return array{0: int, 1: int, 2: string, 3: string, 4?: \MarkupCarve\Carve\Cli\FenceMove}|null
      */
     public function edit(Diagnostic $entry): ?array
     {

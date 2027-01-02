@@ -251,6 +251,7 @@ final class TypedHtmlRenderer
         $this->snippetDefinitions = $snippets;
         $this->inline->snippetNodes = $snippets;
         $this->inline->copyCarriers = $this->o->roundtrip ? $copyCarriers : null;
+        $this->inline->placedCopies = $copyCarriers;
         $this->lines = $this->o->sourceLines;
         $this->ownLines = $ownLines;
         $this->strict = $lossless || $this->o->strictLosses;

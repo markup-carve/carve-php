@@ -25,6 +25,16 @@ final class TableWriter
     private ?SpanMarks $spans = null;
 
     /**
+     * The fragments below the rows that the cells of the table being written span.
+     */
+    private ?CoveredRows $covered = null;
+
+    /**
+     * Whether a fragment below a covered row would split its line otherwise.
+     */
+    private bool $movedCells = false;
+
+    /**
      * The paths of the mark cells of the group being written that join nothing (C2-B-173).
      *
      * @var array<string, true>
