@@ -46,19 +46,11 @@ final class IncludedDefinitions
      */
     private function ofExtension(Node $node): array
     {
-        $fallback = [];
-        foreach ($node->fallbackNodes() as $block) {
-            $fallback[spl_object_id($block)] = true;
-        }
-        $found = [];
-        $repeated = [];
-        foreach (Expander::kids($node) as $child) {
-            if (isset($fallback[spl_object_id($child)])) {
-                array_push($repeated, ...$this->below($child));
-            } else {
-                array_push($found, ...$this->below($child));
-            }
-        }
+        // One object may stand in a slot and in the fallback.
+        $own = clone $node;
+        $own->f['fallback'] = [];
+        $found = array_merge(...array_map($this->below(...), Expander::kids($own)));
+        $repeated = array_merge(...array_map($this->below(...), $node->fallbackNodes()));
 
         return [...$found, ...$this->surplus($found, $repeated, $this->name(...))];
     }

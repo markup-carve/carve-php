@@ -66,6 +66,7 @@ final class DiffAfterSide8736Test extends TestCase
         yield 'a directive behind an included one' => ["a[^1]\n\n{{ body.crv }}\n\n::: footnotes\nown\n:::" . $note];
         yield 'an include in a directive' => ["a[^1]\n\n::: footnotes\n{{ body.crv }}\n\n{{ defs.crv }}\n:::" . $note];
         yield 'an include in a quote' => ["a[^1]\n\n> {{ mark.crv }}" . $note];
+        yield 'included snippets in a list' => ["- {{ snippet.crv }}\n- {{ nest.crv }}\n\n{\$c}: cc\n\nx {{ \$s }}"];
         yield 'abbreviations around an included one' => ["*[A]: aa\n\n{{ abbr.crv }}\n\n*[C]: cc\n\nA B C"];
         yield 'snippets around an included one' => [
             "{\$a}: aa\n\n{{ snippet.crv }}\n\n{\$c}: cc\n\n{{ \$a }} {{ \$s }} {{ \$c }}",

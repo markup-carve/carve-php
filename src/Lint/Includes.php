@@ -402,15 +402,19 @@ final class Includes
             }
             if ($entry->file !== null && $entry->range !== null) {
                 $key = $entry->file . "\0" . $entry->range->startOffset . "\0" . $entry->code->value;
-                if (isset($seen[$key])) {
+                $at = $seen[$key] ?? null;
+                if ($at !== null) {
+                    // One include may leave the block out that another one holds.
+                    $out[$at] = $out[$at]->path === null ? $entry : $out[$at];
+
                     continue;
                 }
-                $seen[$key] = true;
+                $seen[$key] = count($out);
             }
             $out[] = $entry;
         }
 
-        return $out;
+        return array_values($out);
     }
 
     /**
@@ -423,8 +427,7 @@ final class Includes
             return true;
         }
         if ($entry->path === null) {
-            // C2-N-086: a block of an included file without a place in the tree is one its section left out.
-            return false;
+            return $this->inSomePart($entry->file, $entry->range->startOffset);
         }
         $deepest = null;
         foreach ($this->parts as $at) {
@@ -435,8 +438,37 @@ final class Includes
         if ($deepest === null) {
             return true;
         }
-        [, $text, $part] = $deepest;
-        $start = $entry->range->startOffset;
+
+        return $this->inPart($entry->range->startOffset, $deepest[1], $deepest[2]);
+    }
+
+    /**
+     * C2-N-086: a block without a place in the tree is one that the section of its file left out, or the content of an
+     * extension.
+     */
+    private function inSomePart(string $file, int $start): bool
+    {
+        $known = false;
+        foreach ($this->parts as [, $text, $part]) {
+            if ($text !== ($this->texts[$file] ?? null)) {
+                continue;
+            }
+            if ($this->inPart($start, $text, $part)) {
+                return true;
+            }
+            $known = true;
+        }
+
+        return !$known;
+    }
+
+    /**
+     * @param int $start
+     * @param string $text
+     * @param array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null} $part
+     */
+    private function inPart(int $start, string $text, array $part): bool
+    {
         if ($part[2] !== null) {
             $line = substr_count($text, "\n", 0, min($start, strlen($text))) + 1;
 

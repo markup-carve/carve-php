@@ -48,7 +48,7 @@ final readonly class IncludedSnippets
     /**
      * @return list<\MarkupCarve\Carve\Ast\Node\SnippetDefinition> In the order of the expanded tree.
      */
-    private function below(Node $node): array
+    public function below(Node $node): array
     {
         $found = [];
         $pending = [$node];
@@ -80,22 +80,28 @@ final readonly class IncludedSnippets
      */
     private function ofExtension(BlockExtension $node): array
     {
-        $fallback = [];
-        foreach ($node->fallback as $block) {
-            $fallback[spl_object_id($block)] = true;
-        }
-        $found = [];
-        $repeated = [];
-        foreach ($this->walker->children($node) as $child) {
-            if (isset($fallback[spl_object_id($child)])) {
-                array_push($repeated, ...$this->below($child));
-            } else {
-                array_push($found, ...$this->below($child));
-            }
-        }
-
+        // One object may stand in a slot and in the fallback.
+        $found = $this->belowEach($this->walker->children($node->withFallback([])));
+        $repeated = $this->belowEach($node->fallback);
         $name = static fn (SnippetDefinition $definition): string => $definition->name;
 
         return [...$found, ...(new IncludedDefinitions())->surplus($found, $repeated, $name)];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node\SnippetDefinition>
+     */
+    private function belowEach(array $nodes): array
+    {
+        $found = [];
+        foreach ($nodes as $node) {
+            if ($node instanceof Node) {
+                array_push($found, ...$this->below($node));
+            }
+        }
+
+        return $found;
     }
 }

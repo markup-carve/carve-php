@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Test\Lint;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\Details;
+use MarkupCarve\Carve\Include\IncludeFailure;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Option\Includes;
 use MarkupCarve\Carve\Options;
@@ -90,6 +93,18 @@ final class SectionDuplicates8736Test extends TestCase
         );
 
         self::assertSame($expected, $found);
+    }
+
+    public function testAFindingInsideAClaimedExtensionIsKept(): void
+    {
+        $includes = new Includes(static fn (IncludeRequest $request): IncludeResponse|IncludeFailure => $request->path === 'f.crv'
+            ? new IncludeResponse("= T\n\n::: details \"D\"\n{{ gone }}\n:::\n", 'f.crv')
+            : IncludeFailure::NotFound);
+        $options = new Options(extensions: [Details::bundle()], includes: $includes);
+        foreach (["{{ f.crv }}\n", "> {{ f.crv #T }}\n"] as $source) {
+            $codes = array_map(static fn (Diagnostic $entry): string => $entry->code->value, Carve::lint($source, $options));
+            self::assertSame(['include-unreadable'], $codes, $source);
+        }
     }
 
     public function testTheRangeOfAFootnoteBehindAttributeLinesIsItsMarker(): void
