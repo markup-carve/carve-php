@@ -121,6 +121,12 @@ final class SectionDuplicates8736Test extends TestCase
         yield 'behind the first section' => [$twice, $block, 16];
         yield 'in the first section' => ["{{ f.crv #B }}\n\n{{ f.crv #A }}\n", $block, 0];
         yield 'in a note the first section appends' => [$twice, $note, 16];
+        yield 'in a note that ends the section' => [
+            "{{ f.crv #B }}\n\n{{ f.crv }}\n",
+            str_replace("\nend\n", '', $note),
+            0,
+        ];
+
         yield 'in both' => ["{{ f.crv #B }}\n\n{{ f.crv }}\n", $block, 0];
     }
 
@@ -139,6 +145,38 @@ final class SectionDuplicates8736Test extends TestCase
         }
 
         self::assertSame([$site], $sites);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<int>}>
+     */
+    public static function endingDefinitions(): iterable
+    {
+        $next = "= C\n\n[^m]: y[^yy]\n";
+
+        yield 'a footnote' => ["= B\n\npara[^n]\n\n[^n]: x[^zz]\n\n{$next}", [5]];
+        yield 'a footnote behind a link definition' => ["= B\n\n[para][l][^n]\n\n[l]: /u\n\n[^n]: x[^zz]\n\n{$next}", [7]];
+        yield 'a footnote behind a subheading' => ["= B\n\n== S\n\n[^n]: x[^zz]\n\n{$next}", [5, 5]];
+        yield 'a footnote in front of the section' => ["[^n]: x[^zz]\n\n= B\n\npara[^n]\n\n{$next}", []];
+        yield 'a block alone' => ["{#B}\npara[^n]\n\n[^n]: x[^zz]\n\n{$next}", []];
+    }
+
+    /**
+     * C2-N-028, C2-N-086: the definitions at the end of a section are blocks of it.
+     *
+     * @param string $text
+     * @param list<int> $lines
+     */
+    #[DataProvider('endingDefinitions')]
+    public function testADefinitionThatEndsTheSectionIsLinted(string $text, array $lines): void
+    {
+        $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
+        $found = [];
+        foreach (Carve::lint("{{ f.crv #B }}\n", new Options(includes: $includes)) as $entry) {
+            $found[] = $this->line($text, $entry);
+        }
+
+        self::assertSame($lines, $found);
     }
 
     public function testTheSectionOfAnotherFileWithTheSameTextDoesNotCount(): void

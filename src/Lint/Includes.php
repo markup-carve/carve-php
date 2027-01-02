@@ -31,6 +31,11 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
 final class Includes
 {
     /**
+     * @var list<string>
+     */
+    private const DEFINITIONS = ['link_reference_definition', 'footnote', 'abbreviation_def', 'citation_definition', 'snippet_definition'];
+
+    /**
      * @var array<string, string> The text the resolver returned for each id.
      */
     private array $texts = [];
@@ -488,7 +493,7 @@ final class Includes
     private function part(array $node, array $options, string $text): array
     {
         if (isset($node['section'])) {
-            return [$text, 0, self::sectionLines($node), $this->sectionPaths($node, $text)];
+            return [$text, 0, ...$this->section($node, $text)];
         }
         if (!isset($options['lines']) && !isset($options['region'])) {
             return [$text, 0, null, null];
@@ -499,70 +504,81 @@ final class Includes
     }
 
     /**
-     * C2-N-086: for a section, the lines from the first selected block through the last one.
-     *
-     * @param array<string, mixed> $node
-     *
-     * @return array{0: int, 1: int}|null
-     */
-    private static function sectionLines(array $node): ?array
-    {
-        $first = null;
-        $last = null;
-        foreach (self::kids($node) as $child) {
-            $pos = self::pos($child);
-            $type = $child['type'] ?? '';
-            $definition = in_array(
-                $type,
-                ['link_reference_definition', 'footnote', 'abbreviation_def', 'citation_definition', 'snippet_definition'],
-                true,
-            );
-            if ($pos === null || $definition) {
-                continue;
-            }
-            $first ??= $pos['startLine'] - 1;
-            $last = $pos['endLine'];
-        }
-
-        return $first === null ? null : [$first, $last];
-    }
-
-    /**
-     * C2-N-087: a selected block keeps its place in the file, so its path in the file's own tree is found by that place.
+     * C2-N-086, C2-N-087: for a section, the lines from the first selected block through the last one, and the path
+     * under the include of each selected block, by its path in the file. A selected block keeps its place in the file,
+     * so its path in the file's own tree is found by that place.
      *
      * @param array<string, mixed> $node
      * @param string $text
      *
-     * @return array<string, string> The path under the include of each selected block, by its path in the file.
+     * @return array{array{0: int, 1: int}|null, array<string, string>}
      */
-    private function sectionPaths(array $node, string $text): array
+    private function section(array $node, string $text): array
     {
         $tree = self::encoded(DeepJson::decode(
             $this->json((new TypedParse(Options::from([], ['parse', 'resolve'])))->parse($text, true)->tree),
             true,
         ));
         $places = [];
-        self::places($tree, '', $places);
+        $ends = [];
+        self::places($tree, '', $places, $ends);
         $paths = [];
+        $first = null;
+        $end = 0;
+        $last = null;
+        $heading = false;
         foreach (self::kids($node) as $i => $child) {
             $key = self::placeKey($child);
-            if ($key !== null && isset($places[$key])) {
-                $paths[$places[$key]] = '/children/' . $i;
+            $path = $key === null ? null : ($places[$key] ?? null);
+            if ($path !== null) {
+                $paths[$path] = '/children/' . $i;
             }
+            $pos = self::pos($child);
+            if ($pos === null || in_array($child['type'] ?? '', self::DEFINITIONS, true)) {
+                continue;
+            }
+            $heading = $first === null ? ($child['type'] ?? '') === 'heading' : $heading;
+            $first ??= $pos['startLine'] - 1;
+            $end = $pos['endLine'];
+            $last = $path;
+        }
+        if ($heading && $last !== null) {
+            $end = self::behind($last, $ends) ?? $end;
         }
 
-        return $paths;
+        return [$first === null ? null : [$first, $end], $paths];
+    }
+
+    /**
+     * C2-N-028: the last line of the definitions right behind a block, which its section holds too.
+     *
+     * @param string $path
+     * @param array<string, int> $ends
+     */
+    private static function behind(string $path, array $ends): ?int
+    {
+        $cut = (int)strrpos($path, '/') + 1;
+        $end = null;
+        for ($i = (int)substr($path, $cut) + 1; isset($ends[substr($path, 0, $cut) . $i]); $i++) {
+            $end = $ends[substr($path, 0, $cut) . $i];
+        }
+
+        return $end;
     }
 
     /**
      * @param array<string, mixed> $node
      * @param string $path
      * @param array<string, string> $places
+     * @param array<string, int> $ends The last line of each definition, by its path.
      *
      * @return void
      */
-    private static function places(array $node, string $path, array &$places): void
+    private static function places(array $node, string $path, array &$places, array &$ends): void
     {
+        if (in_array($node['type'] ?? '', self::DEFINITIONS, true)) {
+            $ends[$path] = self::pos($node)['endLine'] ?? 0;
+        }
         $key = self::placeKey($node);
         if ($key !== null && !isset($places[$key])) {
             $places[$key] = $path;
@@ -572,13 +588,13 @@ final class Includes
                 continue;
             }
             if (is_string($value['type'] ?? null)) {
-                self::places(self::encoded($value), $path . '/' . $slot, $places);
+                self::places(self::encoded($value), $path . '/' . $slot, $places, $ends);
 
                 continue;
             }
             foreach ($value as $i => $child) {
                 if (is_int($i) && is_array($child) && is_string($child['type'] ?? null)) {
-                    self::places(self::encoded($child), $path . '/' . $slot . '/' . $i, $places);
+                    self::places(self::encoded($child), $path . '/' . $slot . '/' . $i, $places, $ends);
                 }
             }
         }
