@@ -46,6 +46,18 @@ final class TypedSectionFindingsTest extends TestCase
             [['unclosed-code-fence', '/children/0/children/2/children/0', 39, 63, 'a.crv']],
         ];
 
+        yield 'a comment in a line block of the section' => [
+            "{{ a.crv #intro }}\n",
+            "{#intro}\n# Intro\n\n::: |\na\n%%%\nc\n:::\n",
+            [['unclosed-comment-fence', '/children/0/children/1/children/1', 26, 31, 'a.crv']],
+        ];
+
+        yield 'a comment in a line block outside the section' => [
+            "{{ a.crv #intro }}\n",
+            "{#intro}\n# Intro\n\n# Other\n\n::: |\na\n%%%\nc\n:::\n",
+            [],
+        ];
+
         yield 'a file whose section is missing reports only the failed lookup' => [
             "{{ a.crv #zz }}\n",
             $unclosed,

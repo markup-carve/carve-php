@@ -20,6 +20,7 @@ final readonly class TypedFindingNote
      * @param string|null $message
      * @param \MarkupCarve\Carve\Diagnostics\ByteRange|null $range
      * @param \MarkupCarve\Carve\Diagnostics\TypedFindingOrigin|null $origin
+     * @param \MarkupCarve\Carve\Block\Frame|null $host The line block that holds the frame of a comment.
      */
     public function __construct(
         public Frame $frame,
@@ -28,6 +29,7 @@ final readonly class TypedFindingNote
         public ?string $message = null,
         public ?ByteRange $range = null,
         public ?TypedFindingOrigin $origin = null,
+        public ?Frame $host = null,
     ) {
     }
 }

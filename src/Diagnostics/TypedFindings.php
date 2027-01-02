@@ -116,7 +116,7 @@ final class TypedFindings
     public function adoptSection(self $inner, Closure $held): void
     {
         foreach ($inner->notes as $note) {
-            if ($held($note->frame)) {
+            if ($held($note->host ?? $note->frame)) {
                 $this->notes[] = $note;
             }
         }
@@ -160,8 +160,9 @@ final class TypedFindings
         int $from = -1,
         ?string $message = null,
         ?ByteRange $range = null,
+        ?Frame $host = null,
     ): void {
-        $this->notes[] = new TypedFindingNote($frame, $code, $from, $message, $range, $this->origin);
+        $this->notes[] = new TypedFindingNote($frame, $code, $from, $message, $range, $this->origin, $host);
     }
 
     public function noteFrame(Frame $frame): void
