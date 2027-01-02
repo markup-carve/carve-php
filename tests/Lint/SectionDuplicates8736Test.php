@@ -381,7 +381,7 @@ final class SectionDuplicates8736Test extends TestCase
     #[TestWith(['{{ f.crv #B }}', "{#r}\npara\n\n= B\n\n{#r}\n::: details\nx\n:::\n", 'duplicate-id', '/children/1'])]
     #[TestWith(['{{ f.crv }}', ":spoiler[{x}]\n", 'unattached-inline-attribute', '/children/0/children/0'])]
     #[TestWith(['{{ f.crv }}', ":nope[{x}]\n", 'unattached-inline-attribute', '/children/0/children/0'])]
-    #[TestWith(['{{ f.crv }}', ":spoiler[:spoiler[{x}]]\n", 'unattached-inline-attribute', '/children/0/children/0/children/0'])]
+    #[TestWith(['{{ f.crv }}', ":spoiler[:spoiler[**b**]]\n", 'markdown-strong-double-star', '/children/0/children/0/children/0'])]
     public function testAFindingInANestedClaimedExtensionHasThePathOfItsBlock(
         string $include,
         string $text,

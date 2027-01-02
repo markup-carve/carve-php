@@ -734,9 +734,7 @@ final class Includes
         $own = (string)$entry->path;
         $inner = $fallback?->under($own) ?? ($part[3] === null ? $own : (self::pathUnder($part[3], $own) ?? ''));
         $this->out[] = new Diagnostic(
-            new RecordCode(
-                $entry->code->value,
-            ),
+            new RecordCode($entry->code->value),
             $entry->severity,
             $entry->channel,
             $entry->message,
