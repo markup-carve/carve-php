@@ -243,14 +243,15 @@ final class TypedMarkdownLeaves implements TypedXrefText
     /**
      * A math reader decodes no reference, so the value stays as it is. An empty TeX group writes nothing and
      * keeps a `<` from opening a tag. A line that would open a block joins the line above, as TeX reads a line break as
-     * a space. After a `%`, which can start a comment, the line break stays.
+     * a space. After a `%`, which can start a comment, the line break stays. TeX allows no blank line in a formula, and
+     * Markdown would end it there.
      */
     private function mathText(string $value): string
     {
         $opener = '\n[ \t]*(?=>|(?:[*+-]|#{1,6}|1[.)])[ \t\n]|[=-]+[ \t]*\n|[*_-]{3}|```|~~~)';
-        $patterns = ['/<(?=[A-Za-z!?\/])/', '/%[^%\n]*' . $opener . '/', '/' . $opener . '/'];
+        $patterns = ['/\n(?:[ \t]*+\n)++/', '/<(?=[A-Za-z!?\/])/', '/%[^%\n]*' . $opener . '/', '/' . $opener . '/'];
 
-        return (string)preg_replace($patterns, ['<{}', '$0{}', ' '], MarkdownSyntax::clean($value));
+        return (string)preg_replace($patterns, ["\n", '<{}', '$0{}', ' '], MarkdownSyntax::clean($value));
     }
 
     public function math(Math $node): string

@@ -129,6 +129,8 @@ final class MarkdownGfmEscapes7216Test extends TestCase
     public function testAFormulaIsWrittenAsItIs(): void
     {
         self::assertSame("\$x < y\$ \$a & b\$ \$a<{}b c>d\$\n", self::markdown('$`x < y` $`a & b` $`a<b c>d`'));
+        $json = str_replace('xQ', 'x\n\n* y', Carve::encodeTree(Carve::parse('$`xQ`')));
+        self::assertSame("\$x * y\$\n", (new MarkdownExporter())->export(Carve::decodeTree($json))->output);
         self::assertSame("\$a % b\n{}> c > d\$\n", self::markdown("\$`a % b\n> c\n> d`"));
         self::assertSame("\$a > b - c\n-d\$\n", self::markdown("\$`a\n> b\n- c\n-d`"));
     }
