@@ -214,6 +214,21 @@ final class SectionDuplicates8736Test extends TestCase
         self::assertSame(['/children/0/children/2'], $paths);
     }
 
+    public function testARepeatedDefinitionOfAnIncludeInAClaimedExtensionKeepsItsPath(): void
+    {
+        $text = "= B\n\npara[^n]\n\n[^n]: x\n\n[^n]: y\n";
+        $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
+        $paths = [];
+        $source = "::: details\nin\n\n{{ f.crv #B }}\n:::\n";
+        foreach (Carve::lint($source, new Options(includes: $includes, extensions: [Details::bundle()])) as $entry) {
+            if ($entry->code->value === 'duplicate-footnote-definition') {
+                $paths[] = $entry->path;
+            }
+        }
+
+        self::assertSame(['/children/0/fallback/1/children/3'], $paths);
+    }
+
     public function testTheSectionOfAnotherFileWithTheSameTextDoesNotCount(): void
     {
         $text = "= T\n\npara\n\n= Bad\n\n```js\ncode";

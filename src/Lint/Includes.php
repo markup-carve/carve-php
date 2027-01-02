@@ -382,7 +382,8 @@ final class Includes
 
     /**
      * C2-N-087: a repeated definition that the expanded parse and the parse of its file both report is one finding, at
-     * the first include that holds it. At one include the entry of the expanded parse has the closer path.
+     * the first include that holds it. At one include the entry of the expanded parse has the closer path, if
+     * it has one.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      *
@@ -407,7 +408,7 @@ final class Includes
             if (!isset($kept[$key])) {
                 $kept[$key] = [count($out), $visit];
                 $out[] = $entry;
-            } elseif ($visit < $kept[$key][1]) {
+            } elseif ($visit < $kept[$key][1] || ($visit === $kept[$key][1] && $out[$kept[$key][0]]->path === null)) {
                 $out[$kept[$key][0]] = $entry;
                 $kept[$key][1] = $visit;
             }
