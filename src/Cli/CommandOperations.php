@@ -587,7 +587,8 @@ trait CommandOperations
         [$tree, $hasParseEntries] = self::exportInput($input, array_intersect_key($options, self::TREE_OPTIONS));
         /** @var string $exportTarget */
         $exportTarget = $parsed['values']['to'] ?? 'html';
-        (new ExportOptionNames())->checkNamed($exportTarget, array_filter((array)($parsed['values']['option'] ?? []), 'is_string'));
+        $named = array_filter((array)($parsed['values']['option'] ?? []), 'is_string');
+        (new ExportOptionNames())->checkNamed($exportTarget, $named, is_string($input));
         $exporter = match ($exportTarget) {
             'markdown' => new MarkdownExporter(),
             'plain' => new PlainTextExporter(),

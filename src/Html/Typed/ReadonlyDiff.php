@@ -27,7 +27,7 @@ use WeakMap;
 final class ReadonlyDiff
 {
     /**
-     * @throws \MarkupCarve\Carve\CarveRenderError C2-T-080: with the losses of `render()` of the after tree.
+     * @throws \MarkupCarve\Carve\CarveRenderError C2-T-080: with the losses of `render()` of the tree that lost content.
      *
      * @return string|null Null for the engine path.
      */
@@ -38,6 +38,8 @@ final class ReadonlyDiff
         } catch (CarveRenderError $error) {
             if ($error->diagnostics === []) {
                 (new ReadonlyHtml())->refuse($after, $options);
+                // Only content of the old tree was lost.
+                (new ReadonlyHtml())->refuse($before, $options);
             }
 
             throw $error;
@@ -93,26 +95,29 @@ final class ReadonlyDiff
     }
 
     /**
-     * C2-H-206: the host renders each code block once, though the diff writes a block alone and with its whole tree.
+     * C2-H-206: the host renders each code block of a tree once, though the diff writes a block alone and
+     * with its tree. The old form of a block can have other default HTML, without its source line.
      */
     private function once(?Closure $host): ?Closure
     {
         if ($host === null) {
             return null;
         }
-        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node\CodeBlock, array{string|null}> $written */
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node\CodeBlock, array<string, array{string|null}>> $written */
         $written = new WeakMap();
 
         return static function (CodeBlock $node, string $default) use ($host, $written): ?string {
-            if (!isset($written[$node])) {
+            $known = $written[$node] ?? [];
+            if (!isset($known[$default])) {
                 $html = $host($node, $default);
                 if ($html !== null && !is_string($html)) {
                     throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
                 }
-                $written[$node] = [$html];
+                $known[$default] = [$html];
+                $written[$node] = $known;
             }
 
-            return $written[$node][0];
+            return $known[$default][0];
         };
     }
 
