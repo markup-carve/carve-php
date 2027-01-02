@@ -198,6 +198,28 @@ final class ListTableReferences8836Test extends TestCase
         }
     }
 
+    public function testNotesOfALongDescriptionDoNotCount(): void
+    {
+        foreach (["y[^a]\n", "::: list-table \"C[^a]\"\n- - D\n:::\n"] as $first) {
+            $source = "![i](a.png)\n\n{$first}\nx[^b]\n\n</#a> </#b>\n\n[^a]: {#a}\n  = H\n\n[^b]: {#b}\n  = H\n";
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
+            $tree['children'][0]['children'][0]['longDescription'] = [
+                ['type' => 'paragraph', 'children' => [['type' => 'footnote_ref', 'key' => 'b', 'namespace' => 'footnote']]],
+            ];
+            $markdown = Carve::writeTo('markdown', Carve::decodeTree((string)json_encode($tree)));
+            self::assertStringContainsString("\n[H](#h) [H](#h-1)\n", $markdown);
+        }
+    }
+
+    public function testABareUrlInTheLabelOfAContainerInACellIsEscaped(): void
+    {
+        $source = ":::: list-table\n- - ::: box [https://example.com]\n    x\n    :::\n::::\n";
+        foreach ([[], [ListTable::bundle()]] as $extensions) {
+            $markdown = Carve::writeTo('markdown', Carve::parse($source, new Options(extensions: $extensions)));
+            self::assertStringContainsString('| **https\\://example.com** x |', $markdown);
+        }
+    }
+
     public function testAReferenceInASlotThatNoExportWritesUsesNoDefinition(): void
     {
         $tree = json_decode(Carve::encodeTree(self::parse("[r]: /outer\n\n{{ q }}\n", [], "q\n")), true);
@@ -220,11 +242,17 @@ final class ListTableReferences8836Test extends TestCase
 
     public function testADefinitionWhoseKeyAnIncludedFileDefinesAgainKeepsItsLine(): void
     {
-        $files = ['one' => "[x][r]\n\n[r]: /one\n", 'two' => "[y][s]\n", 'def' => "{\$s}: [c][k]\n\n[k]: /def\n"];
+        $files = [
+            'one' => "[x][r]\n\n[r]: /one\n",
+            'two' => "[y][s]\n",
+            'def' => "{\$s}: [c][k]\n\n[k]: /def\n",
+            'use' => "[k]: /child\n\n{{ \$s }}\n",
+        ];
         $expected = [
             "[r]: /top\n\n{{ one }}\n" => ["[r]: /top\n\n[x](/one)\n", "[r]: /top\n\nx\n"],
             "[s]: /top\n\n{{ two }}\n" => ["[y](/top)\n", "y\n"],
             "[k]: /top\n\n{{ \$s }}\n\n{{ def }}\n" => ["[k]: /top\n\n[c](/def)\n", "[k]: /top\n\nc\n"],
+            "{\$s}: [c][k]\n\n[k]: /top\n\n{{ use }}\n" => ["[k]: /child\n\n[c](/top)\n", "[k]: /child\n\nc\n"],
         ];
         foreach ($expected as $source => $outputs) {
             $resolver = static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(

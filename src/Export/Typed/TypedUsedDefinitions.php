@@ -62,7 +62,14 @@ final class TypedUsedDefinitions
             } elseif (($node instanceof Link && $node->href !== null) || ($node instanceof Image && $node->src !== null)) {
                 if ($node->key !== null) {
                     $origin = $copyFiles?->fileOf($node);
-                    $references[] = [$node->key, $file, $origin === null ? $file : spl_object_id($origin)];
+                    $references[] = [
+                        $node->key, $file, match (true) {
+                        $origin === null => $file,
+                        // The expansion replaced the document that a copy names.
+                        $origin instanceof Document => spl_object_id($doc),
+                        default => spl_object_id($origin),
+                        },
+                    ];
                 }
             }
             foreach ($this->below($node) as $child) {

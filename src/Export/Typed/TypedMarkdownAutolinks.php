@@ -71,10 +71,10 @@ final class TypedMarkdownAutolinks
      */
     public function ofText(string $text): ?array
     {
-        if (!MarkdownAutolinks::isCandidate($text)) {
+        $line = MarkdownSyntax::clean($text);
+        if (!MarkdownAutolinks::isCandidate($line)) {
             return null;
         }
-        $line = MarkdownSyntax::clean($text);
         preg_match_all('/[:.@]/', $line, $matches, PREG_OFFSET_CAPTURE);
         $escapes = [];
         foreach ($matches[0] as [, $at]) {

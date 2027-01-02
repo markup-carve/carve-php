@@ -212,8 +212,14 @@ final class TypedMarkdownScan
             $this->numbered = true;
         } elseif ($node instanceof IncludeNode) {
             $this->includes = $this->includes || $node->children !== null;
-        } elseif (!$this->run->autolinkCandidates && $node instanceof InlineContent) {
-            $value = $this->run->nodes->candidateText($node);
+        } elseif (!$this->run->autolinkCandidates) {
+            $value = match (true) {
+                $node instanceof InlineContent => $this->run->nodes->candidateText($node),
+                // A flattened cell writes the label of a container as text.
+                $node instanceof Div => $node->groupLabel,
+                $node instanceof BlockExtension => (new TypedListTableTitle())->label($node),
+                default => null,
+            };
             $this->run->autolinkCandidates = $value !== null && MarkdownAutolinks::isCandidate($value);
         }
     }

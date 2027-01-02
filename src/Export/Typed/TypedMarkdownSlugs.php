@@ -52,7 +52,6 @@ use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
-use MarkupCarve\Carve\Html\Typed\TypedNotes;
 use MarkupCarve\Carve\Resolve\GfmAnchors;
 
 /**
@@ -85,11 +84,6 @@ final class TypedMarkdownSlugs
     private array $used = [];
 
     /**
-     * Whether a visited list table has a caption.
-     */
-    private bool $captioned = false;
-
-    /**
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownLeaves $leaves
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownNodes $nodes
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownListTable $listTables
@@ -113,17 +107,11 @@ final class TypedMarkdownSlugs
     public function collect(Document $doc, TypedMarkdownScan $scan, ?TypedNoteLabels $labels, ?TypedCopyFiles $copyFiles): void
     {
         $this->used = $labels->referenced ?? [];
-        foreach ($labels === null && $scan->headingInNote ? (new TypedNotes($doc))->notes : [] as $note) {
-            $this->used[spl_object_id($note)] = true;
+        if ($scan->headingInNote) {
+            // GFM numbers by the order on the page, which is not the order of the labels (C2-H-087).
+            $this->used = (new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, captionsLast: true))->referenced;
         }
         $this->headings($doc->children, 0);
-        if ($scan->headingInNote && $this->captioned) {
-            // The labels read the caption of a list table before its rows and TypedNotes may not, and Markdown writes it behind them.
-            $this->used = (new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, captionsLast: true))->referenced;
-            $this->source = [];
-            $this->written = [];
-            $this->headings($doc->children, 0);
-        }
         $anchors = $this->anchors();
         $claimed = [];
         foreach ($this->source as $heading) {
@@ -191,9 +179,7 @@ final class TypedMarkdownSlugs
         if ($node instanceof Table) {
             $this->table($node, $resolves);
         } elseif ($node instanceof Div) {
-            $isListTable = $this->listTables->rows($node) !== null;
-            $this->captioned = $this->captioned || ($isListTable && $node->title !== null);
-            $this->headings($node->children, $isListTable ? null : $place, $resolves);
+            $this->headings($node->children, $this->listTables->rows($node) !== null ? null : $place, $resolves);
         } elseif (
             $node instanceof BlockQuote || $node instanceof Admonition || $node instanceof Directive
             || $node instanceof ListNode || $node instanceof ListItem || $node instanceof Section || $node instanceof FigureGroup
@@ -229,9 +215,6 @@ final class TypedMarkdownSlugs
     {
         if ($this->profile?->allowsBlock($node) === false) {
             return;
-        }
-        if ((new TypedListTableTitle())->caption($node) !== []) {
-            $this->captioned = true;
         }
         $rows = $this->listTables->rows($node);
         if ($rows !== null) {

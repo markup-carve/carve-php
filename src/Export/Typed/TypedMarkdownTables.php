@@ -107,7 +107,9 @@ final class TypedMarkdownTables
         $rowHeads = $row->group instanceof TableBody ? $row->group->rowHeadColumns ?? 0 : 0;
         $written = [];
         foreach ($row->cells as $at => $cell) {
-            $written = array_pad($written, $row->slots[$at], '');
+            for ($slot = count($written); $slot < $row->slots[$at]; $slot++) {
+                $written[] = '';
+            }
             // C2-H-056: a cell that starts in a row header column is a header cell too.
             $header = $cell->header || ($cell->span === null && $row->columns[$at] < $rowHeads);
             $written[] = $this->cell($cell, $header && !$isHeader);

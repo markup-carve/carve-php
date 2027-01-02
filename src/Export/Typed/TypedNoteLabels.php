@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
@@ -331,6 +332,10 @@ final class TypedNoteLabels
         }
         if ($node instanceof LeafExtension) {
             return $node->children;
+        }
+        if ($this->captionsLast && $node instanceof Image) {
+            // Markdown writes no long description, so its references do not count for the order on the page.
+            return [];
         }
         if ($this->captionsLast && $node instanceof Div && $this->listTables?->rows($node) !== null) {
             return [...$node->children, ...$node->title ?? []];

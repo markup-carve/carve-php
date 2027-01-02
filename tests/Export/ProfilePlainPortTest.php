@@ -116,6 +116,7 @@ final class ProfilePlainPortTest extends TestCase
         $expected = [
             '![x https://evil.example/a "q"](b.png)' => '[img: x https\\://evil.example/a "q"\]',
             '| a https://e.example | b |' => 'a https\\://e.example | b',
+            "| a https:\x7f//e.example | b |" => 'a https\\://e.example | b',
             '| me@x.de | www.a.de |' => 'me<!---->@x.de | www\\.a.de',
         ];
         foreach ($expected as $source => $markdown) {
