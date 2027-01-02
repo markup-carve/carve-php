@@ -54,11 +54,16 @@ final class PassesThatCountNotTest extends TestCase
 
     public function testAPercentBetweenTwoThatOneReadWouldSettleIsReadInItsTurn(): void
     {
-        foreach ([0, 4, 10] as $spans) {
-            $inSpans = str_repeat("x %%\n` %%`\n", $spans);
-            $html = Carve::render(self::front() . "![^[{$inSpans} %%\n^[[^]\n[![^[[^[][[``]] %%[[\n``] %%]()");
+        $fronts = [
+            '',
+            str_repeat("x %%\n` %%`\n", 4),
+            str_repeat("x %%\n` %%`\n", 10),
+            str_repeat('a', 2200) . str_repeat("x %% ]\n", 4),
+        ];
+        foreach ($fronts as $case => $inFront) {
+            $html = Carve::render(self::front() . "![^[{$inFront} %%\n^[[^]\n[![^[[^[][[``]] %%[[\n``] %%]()");
 
-            self::assertSame(1, substr_count($html, '<img '), "{$spans} code spans");
+            self::assertSame(1, substr_count($html, '<img '), "case {$case}");
         }
     }
 
