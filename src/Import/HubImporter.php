@@ -338,7 +338,7 @@ final class HubImporter
         if ($format === ImportFormat::Gfm || $format === ImportFormat::Markdown) {
             $children = GfmReferences::restore($children, $sink);
         }
-        if (strpbrk($input, '`$') !== false) {
+        if (strpbrk($input, '`$') !== false || str_contains($input, '<code>')) {
             // Before the fixup, whose diagnostics hold paths into the finished tree.
             (new JoinedRuns())->separate($children);
         }

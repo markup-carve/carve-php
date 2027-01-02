@@ -20,6 +20,13 @@ use function ord;
 trait ScannerConstructs
 {
     /**
+     * C2-I-122, C2-I-123: the common ASCII characters that no autolink body holds.
+     *
+     * @var string
+     */
+    private const AUTOLINK_STOPS = "> \n\t<\"\\`{}|^";
+
+    /**
      * C2-I-073, C2-I-096, C2-I-122 to C2-I-124.
      *
      * @param int $i
@@ -48,8 +55,9 @@ trait ScannerConstructs
 
             return -1;
         }
-        $gt = $this->nextPos('>', $i + 1);
-        if ($gt < 0) {
+        // C2-I-124: a character that no URL and no email address holds ends the read in front of the next `>`.
+        $gt = $i + 1 + strcspn($t, self::AUTOLINK_STOPS, $i + 1);
+        if (($t[$gt] ?? '') !== '>') {
             return -1;
         }
         $body = substr($t, $i + 1, $gt - $i - 1);

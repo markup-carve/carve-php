@@ -26,6 +26,18 @@ final class ImportFlags7977Test extends TestCase
         }
     }
 
+    public function testStrictLossesLeavesAHintAlone(): void
+    {
+        $hint = 'link-fragment-case-rewritten Rewrote link fragment #setup to #Setup, the one heading id it matches '
+            . "without regard to case.\n";
+        [$status, $source, $err] = self::carve(
+            ['import', '--from', 'gfm', '--strict-losses', '--report-losses', '-'],
+            "# Setup\n\n[Go](#setup)\n",
+        );
+        self::assertSame([0, "= Setup\n\n[Go](#Setup)\n"], [$status, $source]);
+        self::assertSame('<stdin>: hint ' . $hint . '{"files":[{"file":"<stdin>","diagnostics":[],"suppressed":0}]}' . "\n", $err);
+    }
+
     public function testShortHelpAndVersion(): void
     {
         $help = self::carve(['import', '--help']);

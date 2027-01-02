@@ -41,7 +41,8 @@ final class WordPasteRun
         $this->baseLevel ??= $info->level;
         $level = min(max(1, $info->level - $this->baseLevel + 1), count($this->frames) + 1);
         $previous = $this->frames[$level - 1] ?? null;
-        $hint = ($previous?->key === $info->key ? $previous->style : null) ?? $this->markers->hint($info, $next);
+        $hint = $previous?->key === $info->key
+            ? $this->followingStyle($previous, $info, $next) : $this->markers->hint($info, $next);
         $resolved = $this->markers->resolve($info, $hint);
         $this->frames = array_slice($this->frames, 0, $level);
         $frame = $this->frame($resolved, $level);
@@ -49,6 +50,20 @@ final class WordPasteRun
         $frame->list->append($item);
         $frame->last = $item;
         $frame->next = $resolved->start === null ? null : $resolved->start + 1;
+    }
+
+    /**
+     * C2-M-102: the style to read a marker by behind `$previous`. An alphabetic list hands its style on only to its
+     * next value, as in `h.` and `i.`; any other marker begins a list and is read on its own.
+     */
+    private function followingStyle(WordPasteFrame $previous, WordPasteItem $info, ?WordPasteItem $next): ?string
+    {
+        $style = $previous->style;
+        if ($style !== null && $previous->continues($this->markers->resolve($info, $style))) {
+            return $style;
+        }
+
+        return $this->markers->hint($info, $next) ?? (strtolower((string)$style) === 'i' ? $style : null);
     }
 
     private function other(HtmlNode $child): void

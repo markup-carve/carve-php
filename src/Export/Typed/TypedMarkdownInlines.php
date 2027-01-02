@@ -79,6 +79,11 @@ final class TypedMarkdownInlines
      */
     public int $singleLine = 0;
 
+    /**
+     * Inside a table cell, whose pipes are escaped once its text is written.
+     */
+    public bool $inCell = false;
+
     private bool $htmlBoundary = false;
 
     private bool $starSeparated = false;
@@ -110,6 +115,8 @@ final class TypedMarkdownInlines
 
     private TypedMarkdownNodes $nodes;
 
+    private TypedMarkdownSeams $seams;
+
     private TypedMarkdownUnderscores $underscores;
 
     private TypedMarkdownAutolinks $autolinkLines;
@@ -120,6 +127,7 @@ final class TypedMarkdownInlines
         private TypedExporters $exporters,
     ) {
         $this->nodes = $run->nodes;
+        $this->seams = new TypedMarkdownSeams($run->nodes);
         $this->underscores = new TypedMarkdownUnderscores($run->nodes);
         $this->autolinkLines = new TypedMarkdownAutolinks($run);
         $this->refused = new TypedRefusedLinks($run, $leaves);
@@ -171,36 +179,35 @@ final class TypedMarkdownInlines
     {
         $out = '';
         $lastBreak = -1;
+        [$outside, $last] = $this->seams->enter();
         foreach ($list as $at => $node) {
             $break = $node instanceof SoftBreak || $node instanceof HardBreak;
             if ($break && $this->nodes->skippedBreak($list, $at, $inside)) {
                 continue;
             }
             $this->refused->report($node);
+            // Only the end: a second reference to the whole text would copy it for every inline.
+            $before = $out === '' ? $outside : substr($out, -16);
+            if ($node instanceof Span || $node instanceof InlineExtension) {
+                $this->seams->pass($node, $before, $last);
+            }
             $written = $this->verse && $node instanceof Text
                 ? $this->verseText($node, !$inside && $out === '') : $this->inlineAt($list, $at);
+            $this->seams->leave();
             if ($node instanceof HardBreak) {
                 $lastBreak = $written === "\\\n" ? strlen($out) : $lastBreak;
-            } elseif ($out !== '' && ($out[-1] === '*' || $out[-1] === '~') && $this->nodes->delimiter($node) !== null) {
-                $written = $this->seamSafe($node, $written, $out, $list, $at);
+            } elseif ($before !== '' && $written !== '' && $before[-1] === $written[0] && strpbrk($written[0], '`*~') !== false) {
+                $written = $this->tildeSafe($node, $this->seamSafe($node, $written, $before, $last), $before);
             }
-            if (str_ends_with($out, '~~') && str_starts_with($written, '~~')) {
-                $written = match (true) {
-                    $node instanceof Delete => $this->element('del', $node->children, $node->attrs, ['critic-delete']),
-                    $node instanceof Strike => $this->element('del', $node->children, $node->attrs),
-                    default => $written,
-                };
-            }
-            $safe = $this->flankingSafe($node, $written, MarkdownSyntax::charBefore($out, strlen($out)), $list, $at + 1);
-            // A literal `!` right before a link would turn the pair into an image.
-            if (str_starts_with($safe, '[') && str_ends_with($out, '!')) {
-                $slashes = 0;
-                while (($out[-2 - $slashes] ?? '') === '\\') {
-                    $slashes++;
-                }
-                $out = $slashes % 2 === 0 ? substr($out, 0, -1) . '\\!' : $out;
+            $safe = $this->flankingSafe($node, $written, MarkdownSyntax::charBefore($before, strlen($before)), $list, $at + 1);
+            if (str_starts_with($safe, '[') && $this->seams->endsInBang($out)) {
+                $out[-1] = '\\';
+                $out .= '!';
             }
             $out .= $safe;
+            if ($safe !== '') {
+                $last = $this->seams->lastWritten($node) ?? $last;
+            }
         }
 
         return [$out, $lastBreak];
@@ -383,20 +390,14 @@ final class TypedMarkdownInlines
         return $this->underscoreFree;
     }
 
-    /**
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
-     * @param int $at
-     */
-    private function previousSibling(array $list, int $at): ?InlineContent
+    private function tildeSafe(InlineContent $node, string $written, string $before): string
     {
-        for ($before = $at - 1; $before >= 0; $before--) {
-            $node = $list[$before];
-            if (!$node instanceof Comment && !($node instanceof Text && $node->value === '')) {
-                return $node;
-            }
-        }
-
-        return null;
+        return match (true) {
+            !str_ends_with($before, '~~') || !str_starts_with($written, '~~') => $written,
+            $node instanceof Delete => $this->element('del', $node->children, $node->attrs, ['critic-delete']),
+            $node instanceof Strike => $this->element('del', $node->children, $node->attrs),
+            default => $written,
+        };
     }
 
     /**
@@ -406,12 +407,13 @@ final class TypedMarkdownInlines
      * @param \MarkupCarve\Carve\Ast\InlineContent $node
      * @param string $written
      * @param string $out
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
-     * @param int $at
+     * @param \MarkupCarve\Carve\Ast\InlineContent|null $previous
      */
-    private function seamSafe(InlineContent $node, string $written, string $out, array $list, int $at): string
+    private function seamSafe(InlineContent $node, string $written, string $out, ?InlineContent $previous): string
     {
-        $previous = $this->previousSibling($list, $at);
+        if ($node instanceof Code) {
+            return $previous instanceof Code ? MarkdownSyntax::codeSpan($node->value, true) : $written;
+        }
         if ($previous === null || !$this->nodes->sharesRun($node, $previous)) {
             return $written;
         }
@@ -531,7 +533,7 @@ final class TypedMarkdownInlines
             $node instanceof Strong => $this->delimitedNode($node, $node->children, $node->attrs, '**', 'strong'),
             $node instanceof SoftBreak => $this->singleLine > 0 ? ' ' : "\n",
             $node instanceof HardBreak => $this->singleLine > 0 ? '<br>' : "\\\n",
-            $node instanceof Code => MarkdownSyntax::codeSpan($node->value),
+            $node instanceof Code => MarkdownSyntax::codeSpan($node->value, $this->inCell && str_contains($node->value, '\\|')),
             $node instanceof Link => $this->link($node),
             $node instanceof SmartPunctuation => MarkdownSyntax::escapeText($this->leaves->smartText($node)),
             $node instanceof Comment => '',
@@ -558,7 +560,7 @@ final class TypedMarkdownInlines
     private function literal(InlineContent $node): string
     {
         return match (true) {
-            $node instanceof LiteralInline => $this->escapedLiteral($node, $node->value),
+            $node instanceof LiteralInline => $this->escapedLiteral($node, $node->value, $this->run->linkDepth > 0),
             $node instanceof Symbol => $this->escapedLiteral($node, ':' . $node->name . ':'),
             $node instanceof Mention => $this->social($node, true, $node->target, $node->label ?? '@' . $node->target),
             $node instanceof Tag => $this->social($node, false, $node->name, '#' . $node->name),
@@ -635,9 +637,9 @@ final class TypedMarkdownInlines
         return '[' . $text . '](' . $this->leaves->linkDestination($url, $node) . ')';
     }
 
-    private function escapedLiteral(InlineContent $node, string $text): string
+    private function escapedLiteral(InlineContent $node, string $text, bool $label = false): string
     {
-        return MarkdownSyntax::escapeText($text, paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
+        return MarkdownSyntax::escapeText($text, $label, paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
     }
 
     /**

@@ -36,4 +36,20 @@ final class AnsiColorPortTest extends TestCase
         rewind($out);
         self::assertSame("Title\n═════\n\nSee Title.\n", stream_get_contents($out));
     }
+
+    public function testAnOuterStyleGoesOnBehindAnInnerOne(): void
+    {
+        $ansi = static fn (string $source): string => str_replace("\e[", '<', Carve::writeTo('ansi', Carve::parse($source)));
+
+        self::assertSame("<1mDo <3mnot<0m<1m delete<0m x\n", $ansi('*Do /not/ delete* x'));
+        self::assertSame("<3ma <1mb <4mc<0m<3m d<0m\n", $ansi('/a *b {_c_}* d/'));
+    }
+
+    public function testPlainTextKeepsTheIndentationOfTheFirstCodeLine(): void
+    {
+        $plain = static fn (string $source): string => Carve::writeTo('plain', Carve::parse($source));
+
+        self::assertSame("\"    a\n  b\"\n", $plain("> ```\n>     a\n>   b\n> ```"));
+        self::assertSame("-     a\n  b\n", $plain("- ```\n      a\n    b\n  ```"));
+    }
 }

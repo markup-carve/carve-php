@@ -76,4 +76,41 @@ final class PasteAdapters6273Test extends TestCase
             self::assertStringNotContainsString('*plain' . $at, $source, 'Docs variant ' . $at);
         }
     }
+
+    public function testTextBehindAMarkerInOneComment(): void
+    {
+        $marker = '<!--[if !supportLists]><span style="mso-list:Ignore">1. </span><![endif]-->';
+        foreach ([$marker, '<!--[if !supportLists]-->' . $marker . '1.<!--[endif]-->'] as $generated) {
+            $html = '<p style="mso-list:l0 level1 lfo1">' . $generated . 'Review</p>';
+            self::assertSame("- Review\n", HtmlImporter::import($html, ['adapter' => 'word'])->source);
+        }
+    }
+
+    /**
+     * @return array<string, array{list<string>, string}>
+     */
+    public static function markers(): array
+    {
+        return [
+            'Roman behind a letter' => [['A.', 'II)', 'III)'], "A.  T\n\nII) T\nIII) T\n"],
+            'Roman one behind a letter' => [['A.', 'I)', 'II)'], "A.  T\n\nI) T\nII) T\n"],
+            'Roman with the same delimiter' => [['A.', 'II.', 'III.'], "A.  T\nII.  T\nIII.  T\n"],
+            'letters up to i' => [['h.', 'i.', 'j.'], "h. T\ni. T\nj. T\n"],
+            'Roman with a gap' => [['III.', 'V.'], "III.  T\n\n\n\n{start=5}\nI.  T\n"],
+        ];
+    }
+
+    /**
+     * @param list<string> $markers
+     * @param string $expected
+     */
+    #[DataProvider('markers')]
+    public function testMarkersOfTwoLists(array $markers, string $expected): void
+    {
+        $html = '';
+        foreach ($markers as $marker) {
+            $html .= '<p style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">' . $marker . ' </span>T</p>';
+        }
+        self::assertSame($expected, HtmlImporter::import($html, ['adapter' => 'word'])->source);
+    }
 }

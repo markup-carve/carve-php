@@ -245,9 +245,21 @@ final class TypedMarkdownLeaves implements TypedXrefText
         return '[' . $this->linkText(MarkdownSyntax::escapeText($label)) . '](' . MarkdownSyntax::destinationText($allowed) . ')';
     }
 
+    /**
+     * A math reader decodes no reference. An empty TeX group writes nothing, and keeps `<` from a tag and `>` from a quote.
+     */
+    private function mathText(string $value): string
+    {
+        return (string)preg_replace(
+            ['/<(?=[A-Za-z!?\/])/', '/\n[ \t]*+(?=>)/'],
+            ['<{}', '$0{}'],
+            MarkdownSyntax::clean($value),
+        );
+    }
+
     public function math(Math $node): string
     {
-        $value = MarkdownSyntax::escapeHtml($node->value);
+        $value = $this->mathText($node->value);
         $number = $node->display && $node->number !== null
             ? ' ' . MarkdownSyntax::escapeText($node->numberPrefix ?? '') . ' ' . $node->number : '';
 
