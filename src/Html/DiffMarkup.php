@@ -115,6 +115,27 @@ final readonly class DiffMarkup
             ? substr($html, 0, $start + 1) . $value . substr($html, $end) : $html;
     }
 
+    /**
+     * The text of a cell that holds a paragraph. C2-H-200: in a supplied tree it keeps its own element.
+     */
+    public function withParagraphText(string $html, string $text): string
+    {
+        $content = $this->inside($html);
+
+        return $this->withInside($html, preg_match('/^<p[\s>]/', $content) ? $this->withInside($content, $text) : $text);
+    }
+
+    /**
+     * A table cell on one side only. An empty one is marked too, since its element stays.
+     */
+    public function markCell(string $kind, string $html): string
+    {
+        $inside = $this->inside($html);
+        $empty = $kind === 'old' ? self::DEL . '</del>' : self::INS . '</ins>';
+
+        return $this->withInside($html, $inside === '' ? $empty : $this->mark($kind, $inside));
+    }
+
     public function replaceText(string $html, string $body): string
     {
         return (new TypedDiffMarkup())->replaceText($html, $body);
