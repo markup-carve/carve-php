@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
@@ -142,12 +143,43 @@ final class DiffProfileEqual8835Test extends TestCase
 
     public function testStillRefusesALossOfTheOldTree(): void
     {
-        $this->expectException(CarveRenderError::class);
-        Carve::renderDiff(
-            Carve::parse('[x]{.p} y'),
-            Carve::parse('z'),
-            new Options(profile: RenderProfile::Comment, strictLosses: true),
+        try {
+            Carve::renderDiff(
+                Carve::parse('[x]{.p} y'),
+                Carve::parse('z'),
+                new Options(profile: RenderProfile::Comment, strictLosses: true),
+            );
+            self::fail('The diff was not refused');
+        } catch (CarveRenderError $error) {
+            self::assertSame(['profile-construct-degraded'], array_map(static fn ($entry) => $entry->code->value, $error->diagnostics));
+        }
+    }
+
+    public function testAnUnchangedCodeBlockKeepsItsSourceLine(): void
+    {
+        $tree = Carve::parse("a\n\n```\nx\n```\n");
+        $options = new Options(
+            profile: RenderProfile::Article,
+            sourceLines: true,
+            codeBlockRenderer: static fn (CodeBlock $node, string $html): string => $html,
         );
+        self::assertSame(Carve::render($tree, $options), Carve::renderDiff($tree, $tree, $options));
+    }
+
+    public function testAHostThatEditsACodeBlockKeepsTheSourceLineOfEachSide(): void
+    {
+        $tree = Carve::parse("a\n\n```\nx\n```\n");
+        foreach ([RenderProfile::Full, RenderProfile::Article] as $profile) {
+            $options = new Options(
+                profile: $profile,
+                sourceLines: true,
+                codeBlockRenderer: static fn (CodeBlock $node, string $html): string => str_replace('<pre', '<pre class="c"', $html),
+            );
+            self::assertSame(Carve::render($tree, $options), Carve::renderDiff($tree, $tree, $options));
+            $deleted = Carve::renderDiff($tree, Carve::parse("a\n"), $options);
+            self::assertStringContainsString('&lt;pre class="c"&gt;', $deleted);
+            self::assertStringNotContainsString('data-source-line="3"', $deleted);
+        }
     }
 
     /**

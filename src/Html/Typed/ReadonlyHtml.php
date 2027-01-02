@@ -110,6 +110,18 @@ final class ReadonlyHtml
     }
 
     /**
+     * Throws the refusal of `html()` for a caller that lost content of `$input` itself. No host code block renderer runs:
+     * it loses nothing.
+     */
+    public function refuse(Document $input, ?TypedOptions $options): void
+    {
+        $opts = $this->options($options, null);
+        $opts->codeBlockRenderer = null;
+        $opts->typedCodeBlockRenderer = null;
+        $this->rendered($input, $opts, false);
+    }
+
+    /**
      * `renderWithDiagnostics()` of a tree from its readonly nodes: a tree has no parse entries, only its losses.
      *
      * @return \MarkupCarve\Carve\RenderResult|null Null for the engine path.
@@ -311,13 +323,14 @@ final class ReadonlyHtml
         $losses = new TypedRenderLosses($opts, $out->losses, files: $origin->includeSources ?? []);
         $counted = $losses->counted($out->losses);
         $strict = new StrictLosses($opts);
-        if (!$diagnostics) {
-            // The parse kept no positions here, so the refusal lists failed transforms only.
-            return ($opts->strictLosses && $counted !== []) || $strict->refuses($entries)
-                ? throw $strict->error($entries) : new RenderResult($out->html, []);
+        if (!$diagnostics && !$opts->strictLosses) {
+            return new RenderResult($out->html, []);
         }
         if ($counted !== []) {
             array_push($entries, ...$losses->diagnostics($doc, $counted, $source, $out->authored));
+        }
+        if (!$diagnostics) {
+            return $strict->refuses($entries) ? throw $strict->error($entries) : new RenderResult($out->html, []);
         }
 
         $this->facts->escapedRawHtml = $out->escapedRaw;

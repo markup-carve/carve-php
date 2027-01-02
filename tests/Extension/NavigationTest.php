@@ -601,6 +601,20 @@ final class NavigationTest extends TestCase
     /**
      * C2-X-073, C2-I-124: a bare `mailto` URL is its own destination in any case, as `<MAILTO:a@b.co>` is.
      */
+    public function testAutolinkReadsToTheEndOfAUrl(): void
+    {
+        foreach (
+            [
+                ['https://x.org/Carve_(a_(b))', ''], ['https://x.org/Carve_(a)', '.'], ['https://x.org/a', '(b'],
+                ['https://x.org/a', ')b'], ['mailto:a@b.co?subject=Hi%20(x)', '.'], ['mailto:a@b.co', '?'],
+            ] as [$url, $rest]
+        ) {
+            $this->assertSame("<p><a href=\"$url\">$url</a>$rest</p>", self::html($url . $rest . "\n", Navigation::autolink()));
+        }
+        $long = 'https://x.org/' . str_repeat('(a)', 40_000);
+        $this->assertStringStartsWith("<p><a href=\"$long\">", self::html($long . "\n", Navigation::autolink()));
+    }
+
     public function testAutolinkReadsMailtoWithoutCase(): void
     {
         foreach (['MAILTO:a@b.co', 'Mailto:A@b.co', 'mailto:a@b.co', 'HTTPS://x.org'] as $url) {

@@ -87,6 +87,22 @@ final class StrictRenderRefusalTest extends TestCase
         self::assertSame($result->html, Engine::render($source, $options));
     }
 
+    public function testTheRefusalOfARenderAndADiffHoldsTheLosses(): void
+    {
+        $source = "====== A\n\n[x](javascript:y)";
+        $tree = Carve::parse($source);
+        $other = Carve::parse("z\n\n" . $source);
+        foreach ([0, 1, 100] as $maxLosses) {
+            $options = new Options(headingShift: 1, strictLosses: true, maxLosses: $maxLosses);
+            $losses = Carve::renderWithDiagnostics($source, $options)->diagnostics;
+            self::assertCount(min(2, $maxLosses), $losses);
+            self::assertRefused(static fn (): string => Carve::render($source, $options), $losses);
+            self::assertRefused(static fn (): string => Carve::render($tree, $options), $losses);
+            self::assertRefused(static fn (): string => Carve::renderDiff($tree, $tree, $options), $losses);
+            self::assertRefused(static fn (): string => Carve::renderDiff($other, $tree, $options), $losses);
+        }
+    }
+
     /**
      * @param \Closure(): string $render
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses

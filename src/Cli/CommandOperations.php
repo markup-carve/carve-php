@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\ExportAllowList;
+use MarkupCarve\Carve\Export\ExportOptionNames;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\CitationMode;
@@ -55,16 +56,14 @@ trait CommandOperations
         $names = array_values(array_unique(self::extensionNames(is_string($list) ? $list : '[]')));
         $byName = is_string($settings) ? self::extensionSettings($settings, $names) : [];
         $parsed['options']['extensions'] = $names;
-        if ($parsed['command'] !== 'render') {
-            return;
-        }
+        $render = $parsed['command'] === 'render';
         $renderers = [];
         foreach ($names as $i => $name) {
             if ($name === Citations::CITE) {
                 $bundle = Citations::bundle(self::citeMode($byName[$name] ?? []));
                 // C2-X-058: the citation renderer needs the bundle's references directive and its transform. A text
                 // export has no renderer and reads names only.
-                if (($parsed['values']['to'] ?? 'html') === 'html') {
+                if ($render && ($parsed['values']['to'] ?? 'html') === 'html') {
                     $parsed['options']['extensions'][$i] = $bundle;
                 }
             } elseif (($byName[$name] ?? []) !== []) {
@@ -72,8 +71,11 @@ trait CommandOperations
             }
             $renderers += self::standardRenderers($name);
         }
-        if ($renderers !== []) {
+        if ($render && $renderers !== []) {
             $parsed['options']['renderers'] = $renderers;
+        } elseif ($byName !== []) {
+            // C2-T-010: the other commands read no renderer, but refuse the same settings.
+            Options::from(['renderers' => $renderers], ['render']);
         }
     }
 
@@ -396,13 +398,15 @@ trait CommandOperations
         $out,
         ErrorOutput $err,
     ): array {
+        $result = Carve::parseWithDiagnostics($source, (new CliOptions($options, CliOptions::PARSE))->options);
         $entries = array_values(array_filter(
-            Carve::parseWithDiagnostics($source, (new CliOptions($options, CliOptions::PARSE))->options)->diagnostics,
+            $result->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === Channel::Parse,
         ));
 
         return [
-            0, self::report([$display, $source, self::root($parsed, $file)], $entries, $json, $out),
+            0,
+            self::report([$display, $source, self::root($parsed, $file)], $entries, $json, $out, $result->suppressedDiagnostics),
         ];
     }
 
@@ -583,6 +587,8 @@ trait CommandOperations
         [$tree, $hasParseEntries] = self::exportInput($input, array_intersect_key($options, self::TREE_OPTIONS));
         /** @var string $exportTarget */
         $exportTarget = $parsed['values']['to'] ?? 'html';
+        $named = array_values(array_filter((array)($parsed['values']['option'] ?? []), 'is_string'));
+        (new ExportOptionNames())->checkNamed($exportTarget, $named, is_string($input));
         $exporter = match ($exportTarget) {
             'markdown' => new MarkdownExporter(),
             'plain' => new PlainTextExporter(),

@@ -3711,7 +3711,7 @@ Class. The navigation extensions: each factory returns a `Bundle` of one definit
   0 => 'https',
   1 => 'http',
   2 => 'mailto',
-)): Bundle`: Links bare URLs and email addresses in the text of the render view; angle autolinks `<url>` are core, and this adds no delimiter (C2-X-013). Trailing sentence punctuation stays outside the link.
+)): Bundle`: Links bare URLs and email addresses in the text of the render view; angle autolinks `<url>` are core, and this adds no delimiter (C2-X-013). Trailing sentence punctuation and a parenthesis without its partner stay outside the link.
 - `static tableOfContents(int $minLevel = 1, int $maxLevel = 6, TocListType $listType = \MarkupCarve\Carve\Extension\TocListType::Ul, string $cssClass = 'toc', TocPosition $position = \MarkupCarve\Carve\Extension\TocPosition::Top, bool $collapsible = false, string $summary = 'Table of Contents', bool $open = false): Bundle`: A table of contents of the top-level headings, inserted at the top or bottom of the render view, as `carve.toc` with the list of links as its fallback. Its renderer, which writes it inside a named `<nav>`, is registered through `renderers` (`'carve.toc' => 'standard'`); without that entry the fallback is written and reported (C2-X-052).
 - `static tocPlacement(): Bundle`: Writes a table of contents at each `toc` directive, claimed as `carve.tocPlacement`; its headings window comes from `{depth=N}` or `{from=X to=Y}`, and like `tableOfContents()` it lists only the headings a section wraps. Without this extension the directive stays the core `<div class="toc">`. Its renderer is registered through `renderers` (`'carve.tocPlacement' => 'standard'`); without that entry the fallback is written and reported (C2-X-052).
 
