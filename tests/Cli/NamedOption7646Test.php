@@ -44,6 +44,16 @@ final class NamedOption7646Test extends TestCase
         $cases['render to plain rules'] = [
             ['render', '--to', 'plain', '--option', 'rules={}'], "a\n", 'option rules: not read by this call',
         ];
+        $cases['render to plain softBreak'] = [
+            ['render', '--to', 'plain', '--option', 'softBreak="br"'], "a\nb\n", 'option softBreak: not read by the plain export',
+        ];
+        $cases['render a tree to plain headingIds'] = [
+            ['render', '--from-ast', '--to', 'plain', '--option', 'headingIds="lower"'], $tree,
+            'option headingIds: not read by the plain export',
+        ];
+        $cases['render to markdown sections'] = [
+            ['render', '--to', 'markdown', '--option', 'sections=true'], "a\n", 'option sections: not read by the markdown export',
+        ];
         $cases['fmt from-ast normalize'] = [
             ['fmt', '--from-ast', '--option', 'normalize=true'], $tree, 'conflicting fmt flags',
         ];

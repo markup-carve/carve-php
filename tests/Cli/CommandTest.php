@@ -10,6 +10,21 @@ use PHPUnit\Framework\TestCase;
 
 final class CommandTest extends TestCase
 {
+    public function testDiagnosticsCountsTheIncludeFailuresPastTheCap(): void
+    {
+        [$in, $out, $err] = [fopen('php://memory', 'w+'), fopen('php://memory', 'w+'), fopen('php://memory', 'w+')];
+        self::assertIsResource($in);
+        self::assertIsResource($out);
+        self::assertIsResource($err);
+        fwrite($in, str_repeat("{{ absent.crv }}\n\n", 101));
+        rewind($in);
+        Command::main(['diagnostics', '--json'], $in, $out, $err);
+        rewind($out);
+        $file = json_decode((string)stream_get_contents($out), true)['files'][0];
+        self::assertCount(100, $file['diagnostics']);
+        self::assertSame(1, $file['suppressed']);
+    }
+
     private string $dir;
 
     public function testVersionReportsInstalledPackageVersion(): void
