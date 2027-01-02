@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\OpaqueHtml;
@@ -15,6 +17,7 @@ use MarkupCarve\Carve\Html\Typed\Diff\DiffProfileForm;
 use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Options as TypedOptions;
+use WeakMap;
 
 /**
  * C2-H-219: `renderDiff` of two trees, read from the readonly nodes of their render views.
@@ -24,14 +27,33 @@ use MarkupCarve\Carve\Options as TypedOptions;
 final class ReadonlyDiff
 {
     /**
+     * @throws \MarkupCarve\Carve\CarveRenderError C2-T-080: with the losses of `render()` of the after tree.
+     *
      * @return string|null Null for the engine path.
      */
     public function of(Document $before, Document $after, ?TypedOptions $options): ?string
+    {
+        try {
+            return $this->diff($before, $after, $options);
+        } catch (CarveRenderError $error) {
+            if ($error->diagnostics === []) {
+                (new ReadonlyHtml())->refuse($after, $options);
+            }
+
+            throw $error;
+        }
+    }
+
+    /**
+     * @return string|null Null for the engine path.
+     */
+    private function diff(Document $before, Document $after, ?TypedOptions $options): ?string
     {
         $opts = $options === null
             ? Options::from([], ['parse', 'resolve', 'render'])
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
         $views = new ReadonlyRenderView();
+        $opts->typedCodeBlockRenderer = $this->once($opts->typedCodeBlockRenderer);
         $next = new TypedHtmlRenderer($opts);
         if (!$next->supports()) {
             // The same tree twice writes what `render()` writes, which keeps the roundtrip carriers of the copies a transform
@@ -71,6 +93,30 @@ final class ReadonlyDiff
     }
 
     /**
+     * C2-H-206: the host renders each code block once, though the diff writes a block alone and with its whole tree.
+     */
+    private function once(?Closure $host): ?Closure
+    {
+        if ($host === null) {
+            return null;
+        }
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node\CodeBlock, array{string|null}> $written */
+        $written = new WeakMap();
+
+        return static function (CodeBlock $node, string $default) use ($host, $written): ?string {
+            if (!isset($written[$node])) {
+                $html = $host($node, $default);
+                if ($html !== null && !is_string($html)) {
+                    throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
+                }
+                $written[$node] = [$html];
+            }
+
+            return $written[$node][0];
+        };
+    }
+
+    /**
      * C2-H-222: an old-only region writes no raw HTML, carriers or source lines, and host HTML as text.
      */
     private function oldOptions(Options $opts, DiffMarkup $markup): Options
@@ -83,11 +129,8 @@ final class ReadonlyDiff
         if ($host !== null) {
             $old->typedCodeBlockRenderer = static function (CodeBlock $node, string $default) use ($host, $markup): ?string {
                 $html = $host($node, $default);
-                if ($html !== null && !is_string($html)) {
-                    throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
-                }
 
-                return $html === null ? null : $markup->escapeHost($html);
+                return is_string($html) ? $markup->escapeHost($html) : null;
             };
         }
 

@@ -181,7 +181,7 @@ final class Navigation
 
     /**
      * Links bare URLs and email addresses in the text of the render view; angle autolinks `<url>` are core, and this
-     * adds no delimiter (C2-X-013). Trailing sentence punctuation stays outside the link.
+     * adds no delimiter (C2-X-013). Trailing sentence punctuation and a parenthesis without its partner stay outside the link.
      *
      * @param array<string> $allowedSchemes Schemes linked in bare text; `mailto` also links bare email addresses.
      *

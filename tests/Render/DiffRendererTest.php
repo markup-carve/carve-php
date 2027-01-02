@@ -87,7 +87,22 @@ final class DiffRendererTest extends TestCase
             },
         ]);
         Carve::renderDiff($before, $after, $options);
-        self::assertSame(6, $calls);
+        self::assertSame(2, $calls);
+    }
+
+    public function testAnInsertedCodeBlockIsRenderedOnce(): void
+    {
+        $calls = 0;
+        $options = Opts::of([
+            'codeBlockRenderer' => static function () use (&$calls): string {
+                $calls++;
+
+                return '<pre id="sample-' . $calls . '">Sample ' . $calls . '</pre>';
+            },
+        ]);
+        $html = Carve::renderDiff(Carve::parse(''), Carve::parse("```php\nprint 1;\n```\n"), $options);
+        self::assertSame("<ins class=\"carve-diff\">\n  <pre id=\"sample-1\">Sample 1</pre>\n</ins>", $html);
+        self::assertSame(1, $calls);
     }
 
     public function testSiblingStructures(): void

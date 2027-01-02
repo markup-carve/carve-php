@@ -475,6 +475,7 @@ HELP;
             throw new UsageError('--option takes NAME=JSON');
         }
         $parsed['options'][$key] = self::json('option', $value, $key);
+        $parsed['values']['option'] = [...(array)($parsed['values']['option'] ?? []), $key];
     }
 
     /**
