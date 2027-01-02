@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Details;
+use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
@@ -378,6 +379,9 @@ final class SectionDuplicates8736Test extends TestCase
     #[TestWith(['{{ f.crv #B }}', "= B\n\n::: details\n**b**\n:::\n", 'markdown-strong-double-star', '/children/1/children/0'])]
     #[TestWith(['{{ f.crv @lines:3-9 }}', "a\n\n::: details\n**b**\n:::\n", 'markdown-strong-double-star', '/children/0/children/0'])]
     #[TestWith(['{{ f.crv #B }}', "{#r}\npara\n\n= B\n\n{#r}\n::: details\nx\n:::\n", 'duplicate-id', '/children/1'])]
+    #[TestWith(['{{ f.crv }}', ":spoiler[{x}]\n", 'unattached-inline-attribute', '/children/0/children/0'])]
+    #[TestWith(['{{ f.crv }}', ":nope[{x}]\n", 'unattached-inline-attribute', '/children/0/children/0'])]
+    #[TestWith(['{{ f.crv }}', ":spoiler[:spoiler[{x}]]\n", 'unattached-inline-attribute', '/children/0/children/0/children/0'])]
     public function testAFindingInANestedClaimedExtensionHasThePathOfItsBlock(
         string $include,
         string $text,
@@ -387,7 +391,7 @@ final class SectionDuplicates8736Test extends TestCase
         $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
         $paths = [];
         $source = "::: details\n{$include}\n:::\n";
-        foreach (Carve::lint($source, new Options(includes: $includes, extensions: [Details::bundle()])) as $entry) {
+        foreach (Carve::lint($source, new Options(includes: $includes, extensions: [Details::bundle(), Spoiler::bundle()])) as $entry) {
             if ($entry->code->value === $code) {
                 $paths[] = $entry->path;
             }

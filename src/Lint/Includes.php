@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Lint;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Block\LayoutEntries;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -346,23 +347,36 @@ final class Includes
         }
         $options = is_array($node['options'] ?? null) ? $node['options'] : [];
         if (isset($options['code'])) {
-            foreach (self::kids($node) as $i => $child) {
-                foreach (Linter::lintPayload($text, TypedTree::fromEncoded($child), '/children/' . $i, $this->options) as $entry) {
-                    $this->keep($node, $text, [$text, 0, null, null], $entry, $path, $chain);
-                }
-            }
+            $this->codeInclude($node, $text, $path, $chain);
 
             return;
         }
         $part = $this->part($options, $text);
-        [$part, $fallback, $parsed] = $this->placed($node, $path, $part);
+        [$part, $parsed] = $this->placed($node, $path, $part);
         $this->parts[$this->chainKey($chain)] ??= [$text, $part, count($this->parts)];
         $entries = Linter::lintSource($part[0], $this->options, $parse, $parsed);
         if (isset($node['section'])) {
             array_push($entries, ...$this->duplicates($parse->diagnostics ?? []));
         }
+        $fallback = $entries === [] ? null : $this->fallbackPaths($node, $path, $parsed, $part[1]);
+        unset($parsed);
         foreach ($entries as $entry) {
             $this->keep($node, $text, $part, $entry, $path, $chain, $fallback);
+        }
+    }
+
+    /**
+     * @param array<string, DecodedValue> $node
+     * @param string $text
+     * @param string $path
+     * @param array<\MarkupCarve\Carve\Diagnostics\IncludeSite> $chain
+     */
+    private function codeInclude(array $node, string $text, string $path, array $chain): void
+    {
+        foreach (self::kids($node) as $i => $child) {
+            foreach (Linter::lintPayload($text, TypedTree::fromEncoded($child), '/children/' . $i, $this->options) as $entry) {
+                $this->keep($node, $text, [$text, 0, null, null], $entry, $path, $chain);
+            }
         }
     }
 
@@ -548,7 +562,7 @@ final class Includes
     }
 
     /**
-     * What the tree of the linted source tells about the blocks of the include, and the parse for the lint run.
+     * The part with the lines and paths of a section, and the parse where a path or a section needs its tree.
      *
      * @param array<string, DecodedValue> $node
      * @param string $path
@@ -556,23 +570,35 @@ final class Includes
      *
      * @return array{
      *     array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null},
-     *     \MarkupCarve\Carve\Lint\FallbackPaths|null,
      *     \MarkupCarve\Carve\Block\LayoutEntries|null,
      * }
      */
     private function placed(array $node, string $path, array $part): array
     {
-        $nested = str_contains($path, '/fallback/');
-        if (!$nested && !isset($node['section'])) {
-            return [$part, null, null];
+        if (!isset($node['section']) && !str_contains($path, '/fallback/')) {
+            return [$part, null];
         }
         $parsed = Linter::typedParse($this->options)->withLayoutEntries($part[0]);
-        $tree = self::encoded(DeepJson::decode($this->json($parsed->tree), true));
         if (isset($node['section'])) {
-            [$part[2], $part[3]] = $this->section($node, $tree);
+            [$part[2], $part[3]] = $this->section($node, self::encoded(DeepJson::decode($this->json($parsed->tree), true)));
         }
 
-        return [$part, $nested ? new FallbackPaths($node, $tree, $part[1]) : null, $parsed];
+        return [$part, $parsed];
+    }
+
+    /**
+     * Built behind the lint run, whose memory peak the two trees would raise.
+     *
+     * @param array<string, DecodedValue> $node
+     * @param string $path
+     * @param \MarkupCarve\Carve\Block\LayoutEntries|null $parsed
+     * @param int $shift
+     */
+    private function fallbackPaths(array $node, string $path, ?LayoutEntries $parsed, int $shift): ?FallbackPaths
+    {
+        return $parsed === null || !str_contains($path, '/fallback/')
+            ? null
+            : new FallbackPaths($node, self::encoded(DeepJson::decode($this->json($parsed->tree), true)), $shift);
     }
 
     /**

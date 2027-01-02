@@ -8,14 +8,16 @@ namespace MarkupCarve\Carve\Lint;
  * C2-N-087: the paths of the blocks of a file that is included in the fallback of an extension. The fallback holds them
  * without their extensions, so a block of the file is found there by its place.
  *
+ * @internal
+ *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 final class FallbackPaths
 {
     /**
-     * The path under the include by type and place, and by place alone for the outermost block there.
+     * The type and the path under the include of the nodes at each place, from the outermost one inward.
      *
-     * @var array<string, string>
+     * @var array<string, list<array{string, string}>>
      */
     private array $expanded = [];
 
@@ -34,7 +36,8 @@ final class FallbackPaths
         foreach ($this->children($include) as $path => $child) {
             $this->expand($child, $path);
         }
-        $this->match($file, '');
+        $this->match($file, '', null, 0);
+        $this->expanded = [];
     }
 
     /**
@@ -60,8 +63,7 @@ final class FallbackPaths
     {
         $place = $this->place($node, 0);
         if ($place !== null) {
-            $this->expanded[$this->type($node) . $place] ??= $path;
-            $this->expanded[$place] ??= $path;
+            $this->expanded[$place][] = [$this->type($node), $path];
         }
         // The places in a nested include count in its own file.
         if ($this->type($node) === 'include') {
@@ -75,16 +77,28 @@ final class FallbackPaths
     /**
      * @param array<string, DecodedValue> $node
      * @param string $path
+     * @param string|null $around The place of the parent.
+     * @param int $from The first node at that place that the nodes around this one have not taken.
      */
-    private function match(array $node, string $path): void
+    private function match(array $node, string $path, ?string $around, int $from): void
     {
-        $place = $this->place($node, $this->shift);
-        $under = $place === null ? null : ($this->expanded[(isset($node['fallback']) ? '' : $this->type($node)) . $place] ?? null);
-        if ($under !== null) {
-            $this->paths[$path] = $under;
+        $own = $this->place($node, $this->shift);
+        $place = $own ?? $around;
+        $at = $place === $around ? $from : 0;
+        // An extension takes the next node there, whatever it became.
+        $type = $this->type($node);
+        $any = str_ends_with($type, '_extension');
+        $nodes = $this->expanded[$own ?? ''] ?? [];
+        foreach ($nodes as $i => [$found, $under]) {
+            if ($i >= $at && ($any || $found === $type)) {
+                $this->paths[$path] = $under;
+                $at = $i + 1;
+
+                break;
+            }
         }
         foreach ($this->children($node) as $step => $child) {
-            $this->match($child, $path . $step);
+            $this->match($child, $path . $step, $place, $at);
         }
     }
 
