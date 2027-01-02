@@ -185,6 +185,30 @@ final class SectionDuplicates8736Test extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string, string, int}>
+     */
+    public static function openers(): iterable
+    {
+        yield 'selected lines' => ["{{ f.crv @lines:3-5 }}\n", "para\n\n```js foo bar\nx\n```\n", 12];
+        yield 'selected lines behind a byte order mark' => ["{{ f.crv @lines:3-5 }}\n", "\u{FEFF}para\n\n```js foo bar\nx\n```\n", 15];
+        yield 'a file with a byte order mark' => ["{{ f.crv }}\n", "\u{FEFF}```js foo bar\nx\n```\n", 9];
+        yield 'a section behind a byte order mark' => ["{{ f.crv #T }}\n", "\u{FEFF}= T\n\n```js foo bar\nx\n```\n", 14];
+    }
+
+    /**
+     * C2-N-020: a range inside a block counts in the file, as the position of the block does.
+     */
+    #[DataProvider('openers')]
+    public function testARangeInsideASelectedBlockCountsInTheFile(string $source, string $text, int $start): void
+    {
+        $options = new Options(includes: new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv')));
+        foreach ([Carve::renderWithDiagnostics($source, $options), Engine::parseWithDiagnostics($source, $options)] as $at => $result) {
+            self::assertSame(['fence-title-syntax'], $result->codes());
+            self::assertSame($start, $result->diagnostics[0]->range?->startOffset, "result {$at}");
+        }
+    }
+
     public function testAFindingInsideAClaimedExtensionIsKept(): void
     {
         $includes = new Includes(static fn (IncludeRequest $request): IncludeResponse|IncludeFailure => $request->path === 'f.crv'

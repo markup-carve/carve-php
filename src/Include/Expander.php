@@ -319,9 +319,9 @@ final class Expander
                 return false;
             }
             $node->children = $children;
-            $this->findings->mergeWithin($notes, $id, $node);
+            $this->findings->mergeWithin($notes, $id, $node, $offset + $bom);
         } else {
-            $this->findings->merge($notes, $id);
+            $this->findings->merge($notes, $id, $offset + $bom);
             $node->children = $document->children ?? [];
         }
         if ($offset + $bom !== 0) {

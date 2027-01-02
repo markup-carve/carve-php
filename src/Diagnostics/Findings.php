@@ -51,9 +51,18 @@ final class Findings
         array_splice($this->notes, $count);
     }
 
-    public function merge(self $other, ?string $file): void
+    /**
+     * @param self $other
+     * @param string|null $file
+     * @param int $offset Where the source of `$other` starts in the file (C2-N-020).
+     */
+    public function merge(self $other, ?string $file, int $offset = 0): void
     {
         foreach ($other->notes as [$code, $node, $oldFile, $start, $end, $message]) {
+            if ($start >= 0) {
+                $start += $offset;
+                $end += $offset;
+            }
             $this->notes[] = [$code, $node, $oldFile ?? $file, $start, $end, $message];
         }
     }
@@ -64,8 +73,9 @@ final class Findings
      * @param self $other
      * @param string $file
      * @param \MarkupCarve\Carve\Node $include The include that holds the selected blocks.
+     * @param int $offset
      */
-    public function mergeWithin(self $other, string $file, Node $include): void
+    public function mergeWithin(self $other, string $file, Node $include, int $offset): void
     {
         if ($other->notes === []) {
             return;
@@ -76,7 +86,7 @@ final class Findings
                 unset($other->notes[$at]);
             }
         }
-        $this->merge($other, $file);
+        $this->merge($other, $file, $offset);
     }
 
     /**
