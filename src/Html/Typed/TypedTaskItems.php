@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
@@ -72,7 +73,7 @@ final class TypedTaskItems
     {
         $label = [];
         $otherContent = false;
-        foreach ($item->children as $child) {
+        foreach ($this->r->expanded($item->children) as $child) {
             if ($child instanceof Paragraph || $child instanceof Heading) {
                 $label[] = $this->inline->plain->of($child->children);
                 $otherContent = true;
@@ -109,9 +110,16 @@ final class TypedTaskItems
     private function descendants(ListItem $item): string
     {
         $parts = [];
-        foreach ((new NodeWalker($item))->walk() as $node) {
-            if ($node === $item) {
+        $walker = new NodeWalker($item);
+        $pending = array_reverse($walker->children($item));
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            // A definition that an include brought into the item is no block of it.
+            if ($node instanceof Footnote || $node instanceof CitationDefinition || $node instanceof SnippetDefinition) {
                 continue;
+            }
+            foreach (array_reverse($walker->children($node)) as $child) {
+                $pending[] = $child;
             }
             $title = $node instanceof Admonition || $node instanceof Div || $node instanceof Directive || $node instanceof CodeBlock
                 ? $node->title : null;
@@ -133,7 +141,7 @@ final class TypedTaskItems
                 $node instanceof Paragraph, $node instanceof Heading, $node instanceof DefinitionTerm,
                 $node instanceof CellParagraph, $node instanceof Line => $node->children,
                 // Walk::kids() skips the caption of an expanded include, which the walker would visit twice.
-                $node instanceof LeafExtension, $node instanceof SnippetDefinition,
+                $node instanceof LeafExtension,
                 $node instanceof IncludeNode && $node->children !== null && $node->caption !== null => throw new UnsupportedNode(),
                 default => null,
             };

@@ -47,7 +47,7 @@ final class DiffIncludedBlocksTest extends TestCase
                 "> a\n>\n> {{ f }}",
                 "<blockquote>\n  <p>a</p>\n  <p>$text</p>\n</blockquote>",
             ],
-            'in a description' => [":: t\n: {{ f }}", "<dl>\n  <dt>t</dt>\n  <dd>\n    <p>$text</p>\n  </dd>\n</dl>"],
+            'in a description' => [":: t\n: {{ f }}", "<dl>\n  <dt>t</dt>\n  <dd>$text</dd>\n</dl>"],
         ];
         foreach ($same as $name => [$source, $html]) {
             yield $name => [$source, $old, $source, $next, $html];
@@ -114,7 +114,7 @@ final class DiffIncludedBlocksTest extends TestCase
                 '- {{ f }}' => "<ul>\n  <li>" . substr($kept, 3, -4) . "</li>\n</ul>",
                 '> {{ f }}' => "<blockquote>\n  " . $kept . "\n</blockquote>",
                 '> - {{ m }}' => "<blockquote>\n  <ul>\n    <li>mid\n      " . $kept . "\n    </li>\n  </ul>\n</blockquote>",
-                default => "<dl>\n  <dt>t</dt>\n  <dd>\n    " . $kept . "\n  </dd>\n</dl>",
+                default => "<dl>\n  <dt>t</dt>\n  <dd>" . substr($kept, 3, -4) . "</dd>\n</dl>",
             };
 
             yield 'a kept definition of its file, ' . $source => [

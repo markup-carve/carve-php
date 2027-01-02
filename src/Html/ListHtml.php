@@ -69,7 +69,8 @@ trait ListHtml
         $style = $ordered ? [] : ['decl' => 'list-style: none', 'first' => false];
         $label = [];
         $otherContent = false;
-        foreach ($item->children ?? [] as $child) {
+        $this->taskName ??= new TaskName($this->o, $this->doc);
+        foreach ($this->taskName->blocks($item->children ?? []) as $child) {
             if ($child->type === 'paragraph' || $child->type === 'heading') {
                 $label[] = PlainText::written($child->children ?? [], $this->o->smartTypography, $this->o->textQuotes());
                 $otherContent = true;
@@ -78,7 +79,7 @@ trait ListHtml
             }
         }
         $text = implode(' ', $label);
-        if (($this->taskName ??= new TaskName($this->o, $this->doc))->isBlank($text)) {
+        if ($this->taskName->isBlank($text)) {
             $text = $this->taskName->fallback($item, $otherContent);
         }
         $box = '<input type="checkbox"' . ((Tables::TASK_CHECKED[$mark] ?? false) ? ' checked' : '') . ' disabled'
@@ -252,7 +253,7 @@ trait ListHtml
     private function description(Node $node, int $depth): string
     {
         $open = '<dd' . $this->attrs($node) . '>';
-        $visible = $this->visibleOf($node->children ?? []);
+        $visible = $this->visibleOf(iterator_to_array($this->documentBlocks($node->children ?? []), false));
         if ($visible === []) {
             return $this->state->pad($depth) . $open . '</dd>';
         }

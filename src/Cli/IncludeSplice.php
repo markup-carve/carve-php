@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\CitationDefinition;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use WeakMap;
 
@@ -131,8 +136,24 @@ final class IncludeSplice
      */
     private function entered(Node $node): Node
     {
-        $node = $this->rewriter->rewrite($node);
+        $node = $this->filled($this->rewriter->rewrite($node));
         $this->done[$node] = true;
+
+        return $node;
+    }
+
+    /**
+     * The source of an item, a description or a note spells an empty body as a comment (C2-W-057), also where an include
+     * left nothing in it, as when that held only definitions.
+     */
+    private function filled(Node $node): Node
+    {
+        if ($node instanceof ListItem || $node instanceof DefinitionDescription) {
+            return $node->children === [] ? $node->withChildren([new Comment(CommentForm::Line, '')]) : $node;
+        }
+        if ($node instanceof Footnote && $node->children === []) {
+            return $node->withChildren([new Paragraph([new Comment(CommentForm::Braced, '')])]);
+        }
 
         return $node;
     }

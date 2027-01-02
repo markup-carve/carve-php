@@ -133,6 +133,31 @@ final class FlattenDefinitions9042Test extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function emptied(): array
+    {
+        $link = "\n[k]: /u\n";
+
+        return [
+            'item' => ["- {{ def.crv }}\n- b\n", "- %%\n- b\n" . $link],
+            'task item' => ["- [x] {{ def.crv }}\n", "- [x] %%\n" . $link],
+            'item that held an empty file' => ["- {{ empty.crv }}\n- b\n", "- %%\n- b\n"],
+            'description' => [":: t\n: {{ def.crv }}\n", ":: t\n: %%\n" . $link],
+            'note' => ["x[^q]\n\n[^q]: {{ def.crv }}\n", "x[^q]\n\n[^q]: {%%}\n" . $link],
+        ];
+    }
+
+    #[DataProvider('emptied')]
+    public function testABodyThatHeldNothingElseKeepsAnEmptyComment(string $source, string $expected): void
+    {
+        file_put_contents($this->dir . '/def.crv', "[k]: /u\n");
+        file_put_contents($this->dir . '/empty.crv', '');
+
+        self::assertSame([0, $expected, ''], $this->flatten($source));
+    }
+
     #[DataProvider('projects')]
     public function testTheDefinitionsFollowTheOutermostBlock(string $source, string $flat): void
     {
