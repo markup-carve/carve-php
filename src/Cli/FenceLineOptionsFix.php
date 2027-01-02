@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\LineOptions\FenceLineOptionsParser;
 
@@ -13,6 +15,20 @@ use MarkupCarve\Carve\LineOptions\FenceLineOptionsParser;
  */
 final class FenceLineOptionsFix
 {
+    /**
+     * A list marker, or the marker of a footnote or a description.
+     *
+     * @var string
+     */
+    private const MARKER = '~\G(?:[-+*.]|[0-9]+[.)]|[A-Za-z]+[.)]|:|\[\^(?:\\\\.|[^\]\\\\])*+\]:)~';
+
+    /**
+     * What follows a marker and its attributes: its spaces and the box of a task (C2-B-046).
+     *
+     * @var string
+     */
+    private const TASK = '~\G +(?:\[[ xX_/!\->?]\] )?~';
+
     /**
      * The code-block spans in source order.
      *
@@ -26,7 +42,7 @@ final class FenceLineOptionsFix
     }
 
     /**
-     * @return array{int, int, string, string}|null
+     * @return array{int, int, string, string, \MarkupCarve\Carve\Cli\FenceMove}|null
      */
     public function edit(string $source, Diagnostic $entry): ?array
     {
@@ -35,51 +51,73 @@ final class FenceLineOptionsFix
             return null;
         }
         $options = (new FenceLineOptionsParser())->parse(substr($source, $range->startOffset, $range->endOffset - $range->startOffset));
-        if ($options === null) {
+        $block = $options === null ? null : $this->containing($range->startOffset);
+        if ($options === null || $block === null) {
             return null;
         }
-        $lineStart = strrpos(substr($source, 0, $range->startOffset), "\n");
-        $lineStart = $lineStart === false ? 0 : $lineStart + 1;
+        $lineStart = $this->lineStart($source, $range->startOffset);
         $head = substr($source, $lineStart, $range->startOffset - $lineStart);
-        if (preg_match('/^(.*?)(?:`{3,}|~{3,}) ?[A-Za-z0-9_+.-]+(?: ?"[^"\r\n]*")?(?: ?\[[^\]\r\n]*\])? ?$/', $head, $match) !== 1) {
+        if (preg_match('/^(.*?)(?:`{3,}|~{3,}) ?[A-Za-z0-9_+.-]+(?: ?"[^"\r\n]*")?(?: ?\[[^\]\r\n]*\])?[ \t]*$/D', $head, $match) !== 1) {
             return null;
         }
-        $prefix = $match[1];
-        $priorEnd = $lineStart > 1 && $source[$lineStart - 2] === "\r" ? $lineStart - 2 : $lineStart - 1;
-        $priorStart = $lineStart > 0 ? strrpos(substr($source, 0, $priorEnd), "\n") : false;
-        $priorStart = $priorStart === false ? 0 : $priorStart + 1;
-        $prior = substr($source, $priorStart, max(0, $priorEnd - $priorStart));
-        $block = $this->containing($range->startOffset);
-        if ($block === null) {
-            return null;
-        }
-        $continuation = $this->listContinuation($prefix);
         $parts = $options->attributeParts($block[2]);
-        $suffixStart = $range->startOffset > 0 && $source[$range->startOffset - 1] === ' '
-            ? $range->startOffset - 1 : $range->startOffset;
-        $opener = substr($source, $lineStart, $suffixStart - $lineStart);
+        $opener = rtrim($head, " \t");
         if ($parts === []) {
-            return [$suffixStart, $range->endOffset, '', $entry->code->value];
+            return [$lineStart + strlen($opener), $range->endOffset, '', $entry->code->value, new FenceMove($block[0], [])];
         }
-        if ($block[0] < $lineStart) {
+        if ($block[0] < $lineStart && $lineStart > $this->textStart($source)) {
             $close = $this->attributeClose($source, $block[0], $lineStart);
             if ($close === null) {
                 return null;
             }
-            $tail = substr($source, $close, $suffixStart - $close);
+            $text = ' ' . implode(' ', $parts) . substr($source, $close, $lineStart + strlen($opener) - $close);
 
-            return [$close, $range->endOffset, ' ' . implode(' ', $parts) . $tail, $entry->code->value];
+            return [$close, $range->endOffset, $text, $entry->code->value, new FenceMove($block[0], $parts)];
         }
-        $break = $this->lineBreak($source, $range->endOffset);
-        $separator = $prefix === '' && trim($prior) !== ''
-            ? substr($source, $priorEnd, $lineStart - $priorEnd) : '';
-        if ($continuation !== null) {
-            $opener = $continuation . substr($opener, strlen($prefix));
+        $texts = $this->insertions($source, $lineStart, $match[1], '{' . implode(' ', $parts) . '}', substr($opener, strlen($match[1])));
+        if ($texts === null) {
+            return null;
         }
 
-        $replacement = $separator . $prefix . '{' . implode(' ', $parts) . '}' . $break . $opener;
+        return [$lineStart, $range->endOffset, $texts[0], $entry->code->value, new FenceMove($block[0], $parts, $texts[1])];
+    }
 
-        return [$lineStart, $range->endOffset, $replacement, $entry->code->value];
+    /**
+     * The opener below its attribute line, and the same with a blank line above, or the other way round.
+     *
+     * @return array{string, string|null}|null
+     */
+    private function insertions(string $source, int $lineStart, string $prefix, string $attributes, string $opener): ?array
+    {
+        $continuation = $this->continuation($prefix);
+        if ($continuation === null) {
+            return null;
+        }
+        $break = $this->lineBreak($source, $lineStart);
+        $direct = $prefix . $attributes . $break . $continuation . $opener;
+        $prior = (string)preg_replace('/\r$/D', '', substr($source, 0, max(0, $lineStart - 1)));
+        $prior = substr($prior, $this->lineStart($source, strlen($prior)));
+        if ($continuation !== $prefix || trim($prior, " \t") === '') {
+            return [$direct, null];
+        }
+        $apart = rtrim($prefix, " \t") . $break . $direct;
+
+        return $prefix === '' ? [$apart, $direct] : [$direct, $apart];
+    }
+
+    /**
+     * The offset behind a byte order mark, which is no part of the first line.
+     */
+    private function textStart(string $source): int
+    {
+        return str_starts_with($source, "\u{feff}") ? 3 : 0;
+    }
+
+    private function lineStart(string $source, int $at): int
+    {
+        $feed = strrpos(substr($source, 0, $at), "\n");
+
+        return $feed === false ? min($at, $this->textStart($source)) : $feed + 1;
     }
 
     private function attributeClose(string $source, int $start, int $end): ?int
@@ -139,44 +177,47 @@ final class FenceLineOptionsFix
         return $existing;
     }
 
-    private function listContinuation(string $prefix): ?string
+    /**
+     * The prefix of the next line in the containers that `$prefix` opens or continues, or null where it holds other text.
+     */
+    private function continuation(string $prefix): ?string
     {
-        $at = 0;
-        $length = strlen($prefix);
         $out = '';
-        $changed = false;
-        while ($at < $length) {
-            $char = $prefix[$at];
-            if ($char === '>' && ($prefix[$at + 1] ?? '') === ' ') {
-                $out .= '> ';
-                $at += 2;
-            } elseif (str_contains('-+*', $char) && preg_match('/^[-+*] \[[ xX]\] /', substr($prefix, $at), $task) === 1) {
-                $out .= str_repeat(' ', strlen($task[0]));
-                $at += strlen($task[0]);
-                $changed = true;
-            } elseif (str_contains('-+*.', $char) && ($prefix[$at + 1] ?? '') === ' ') {
-                $out .= '  ';
-                $at += 2;
-                $changed = true;
-            } elseif (ctype_digit($char) || ctype_alpha($char)) {
-                $end = $at;
-                while ($end < $length && (ctype_digit($char) ? ctype_digit($prefix[$end]) : ctype_alpha($prefix[$end]))) {
-                    $end++;
-                }
-                if (!str_contains('.)', $prefix[$end] ?? '') || ($prefix[$end + 1] ?? '') !== ' ') {
-                    return null;
-                }
-                $out .= str_repeat(' ', $end + 2 - $at);
-                $at = $end + 2;
-                $changed = true;
-            } elseif ($char === ' ') {
-                $out .= ' ';
-                $at++;
-            } else {
+        $length = strlen($prefix);
+        for ($at = 0; $at < $length;) {
+            if (strpbrk($prefix[$at], " \t>") !== false) {
+                $out .= $prefix[$at++];
+
+                continue;
+            }
+            $end = $this->markerEnd($prefix, $at);
+            if ($end < 0) {
                 return null;
             }
+            $out .= str_repeat(' ', mb_strlen(substr($prefix, $at, $end - $at), 'UTF-8'));
+            $at = $end;
         }
 
-        return $changed ? $out : null;
+        return $out;
+    }
+
+    /**
+     * The end of the marker at `$at` with its attributes (C2-B-101), its spaces and its task box, or -1.
+     */
+    private function markerEnd(string $prefix, int $at): int
+    {
+        if (preg_match(self::MARKER, $prefix, $marker, 0, $at) !== 1) {
+            return -1;
+        }
+        $end = $at + strlen($marker[0]);
+        while (($prefix[$end] ?? '') === '{') {
+            $after = AttributeParser::read($prefix, $end, strlen($prefix), new Attrs());
+            if ($after <= $end) {
+                return -1;
+            }
+            $end = $after;
+        }
+
+        return preg_match(self::TASK, $prefix, $task, 0, $end) === 1 ? $end + strlen($task[0]) : -1;
     }
 }

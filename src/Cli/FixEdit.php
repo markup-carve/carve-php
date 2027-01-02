@@ -17,6 +17,7 @@ final readonly class FixEdit
         public string $text,
         public string $code,
         public FixSite $site,
+        public ?FenceMove $fence = null,
     ) {
     }
 }
