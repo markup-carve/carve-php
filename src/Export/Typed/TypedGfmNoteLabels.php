@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Export\ExportText;
+use MarkupCarve\Carve\Resolve\UnicodeCase;
 
 /**
  * C2-N-098: the note labels of the Markdown export that GFM does not read as a label of their own.
@@ -50,7 +51,7 @@ final class TypedGfmNoteLabels
         $others = [];
         foreach ($labels as $label) {
             $plain = preg_match(self::PLAIN, $label) === 1;
-            $folded = $plain ? strtoupper($label) : mb_strtoupper(mb_strtolower($label, 'UTF-8'), 'UTF-8');
+            $folded = $plain ? strtoupper($label) : (new UnicodeCase())->key($label);
             if (isset($kept[$folded]) || (!$plain && !$this->isReadable($label))) {
                 $others[] = $label;
 

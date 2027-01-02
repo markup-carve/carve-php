@@ -159,6 +159,11 @@ final class TypedInlineRenderer
      */
     public ?TypedCopyCarriers $copyCarriers = null;
 
+    /**
+     * The same record with `roundtrip` off too: it knows the spans that hold a copy.
+     */
+    public ?TypedCopyCarriers $placedCopies = null;
+
     public ?TypedHeadingIds $headingIds = null;
 
     public ?TypedExtensionRenderer $extensionRenderer = null;

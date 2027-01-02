@@ -634,7 +634,7 @@ final class MarkdownSyntax
 
     public static function rawParagraphs(string $text): string
     {
-        $parts = preg_split('/(\n(?:[ \t]*\n)+)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $parts = preg_split('/(\n(?:[ \t]*+\n)++)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
         if ($parts === false) {
             return $text;
         }

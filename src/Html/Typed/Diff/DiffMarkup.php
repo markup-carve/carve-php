@@ -50,7 +50,7 @@ final readonly class DiffMarkup
      *
      * @var string
      */
-    private const HTML_TAG = '~</?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>~';
+    private const HTML_TAG = '~</?[A-Za-z](?:[^>"\']++|"[^"]*"|\'[^\']*\')*>~';
 
     /**
      * @var array<string>

@@ -457,7 +457,7 @@ final class TypedTree
         if (mb_check_encoding($value, 'UTF-8')) {
             return $value;
         }
-        $decoded = json_decode((string)json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE));
+        $decoded = json_decode((string)(new TreeNumbers())->encode($value, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE));
 
         return is_string($decoded) ? $decoded : '';
     }

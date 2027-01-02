@@ -22,7 +22,7 @@ final class LayoutCheck
      *
      * @var string
      */
-    private const BASE64 = '~^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$~D';
+    private const BASE64 = '~^(?:[A-Za-z0-9+/]{4})*+(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$~D';
 
     /**
      * The node types with `openerRaw` and `closerRaw` (C2-L-027, the table of block runs).

@@ -79,7 +79,7 @@ final class HtmlParser
      */
     public static function isDocument(string $html): bool
     {
-        return preg_match('/\A(?:[ \t\n\f\r]|<!--.*?-->)*(?:<!doctype|<html)/is', $html) === 1;
+        return preg_match('/\A(?:[ \t\n\f\r]++|<!--.*?-->)*+(?:<!doctype|<html)/is', $html) === 1;
     }
 
     /**
@@ -316,7 +316,7 @@ final class HtmlParser
                 [$token, $end, $at] = self::markupDeclaration($html, $lt, $foreign);
             } elseif ($next === '/' && !ctype_alpha($html[$lt + 2] ?? '')) {
                 [$token, $end, $at] = self::endTagWithoutName($html, $lt);
-            } elseif (preg_match('/\G<(\/?)([a-zA-Z][^\s\/>]*)(?:"[^"]*"|\'[^\']*\'|[^>"\'])*>?/', $html, $tag, 0, $lt)) {
+            } elseif (preg_match('/\G<(\/?)([a-zA-Z][^\s\/>]*)(?:"[^"]*"|\'[^\']*\'|[^>"\']++)*>?/', $html, $tag, 0, $lt)) {
                 [$token, $end, $at] = $this->scannedTag($html, $lt, $tag, $foreign, $rawText);
             } else {
                 $at = $lt + 1;
@@ -447,7 +447,7 @@ final class HtmlParser
         $content = substr($html, $at, $close - $at);
         $escaped = $rawText ? self::escapeRawText($name, $content, $tag[0]) : $content;
         // The end tag closes the raw text element, never a foreign element of the same name.
-        $endTag = '/\G<\/[^\s\/>]*(?:"[^"]*"|\'[^\']*\'|[^>"\'])*>?/';
+        $endTag = '/\G<\/[^\s\/>]*(?:"[^"]*"|\'[^\']*\'|[^>"\']++)*>?/';
         $resume = $close;
         if (preg_match($endTag, $html, $match, 0, $close) === 1) {
             $resume += strlen($match[0]);

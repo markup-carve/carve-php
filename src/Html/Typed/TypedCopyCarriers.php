@@ -34,12 +34,20 @@ final class TypedCopyCarriers
      */
     private WeakMap $marks;
 
+    /**
+     * The spans that hold an inline copy for the language or direction of its definition.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     */
+    private WeakMap $wrappers;
+
     private TypedSnippetCarriers $element;
 
     public function __construct()
     {
         $this->holders = new WeakMap();
         $this->marks = new WeakMap();
+        $this->wrappers = new WeakMap();
         $this->element = new TypedSnippetCarriers([]);
     }
 
@@ -50,6 +58,21 @@ final class TypedCopyCarriers
     {
         $this->holders[$holder] = ' data-carve-snippet="' . $n . ':' . ($inline ? 'inline' : 'block') . ':$' . $name . '"'
             . ($included ? ' data-carve-snippet-scope="include"' : '');
+    }
+
+    public function wrap(InlineContent $wrapper): void
+    {
+        if ($wrapper instanceof Node) {
+            $this->wrappers[$wrapper] = true;
+        }
+    }
+
+    /**
+     * Whether a snippet use placed the node to hold its copy.
+     */
+    public function wraps(Node $node): bool
+    {
+        return isset($this->wrappers[$node]) || isset($this->holders[$node]);
     }
 
     /**
@@ -109,6 +132,9 @@ final class TypedCopyCarriers
         if (isset($this->marks[$from])) {
             $this->marks[$to] = $this->marks[$from];
         }
+        if (isset($this->wrappers[$from])) {
+            $this->wrappers[$to] = true;
+        }
     }
 
     /**
@@ -167,7 +193,7 @@ final class TypedCopyCarriers
      */
     public function follow(Node $view, Node $changed): void
     {
-        $carries = fn (Node $node): bool => isset($this->holders[$node]) || isset($this->marks[$node]);
+        $carries = fn (Node $node): bool => isset($this->marks[$node]) || $this->wraps($node);
         foreach ((new EditedCopies($view, $changed))->pairs($carries) as $from => $to) {
             if (!isset($this->holders[$to])) {
                 $this->carry($from, $to);

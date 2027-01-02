@@ -237,7 +237,7 @@ final class TypedExtensionRenderer implements HostServices
 
     public function holdsSnippet(TypedNode $node): bool
     {
-        return ($this->inline->copyCarriers?->of($node) ?? '') !== '';
+        return $this->inline->placedCopies?->wraps($node) ?? false;
     }
 
     public function reportCoreOutput(string $name, TypedNode $at, string $message): void

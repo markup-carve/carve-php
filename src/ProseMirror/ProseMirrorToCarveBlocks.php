@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Json\TreeNumbers;
 
 /**
  * A cohesive part of the ProseMirror to Carve converter.
@@ -62,7 +63,11 @@ trait ProseMirrorToCarveBlocks
                 continue;
             }
             $this->ignored[] = new IgnoredAttribute($path, $type, (string)$attribute, new JsonValue(
-                json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, DeepJson::DEPTH),
+                (string)(new TreeNumbers())->encode(
+                    $value,
+                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+                    DeepJson::DEPTH,
+                ),
             ));
         }
         $this->ignoredChildren($pm, 'marks', $path, true);
@@ -763,7 +768,7 @@ trait ProseMirrorToCarveBlocks
         foreach ($entry->attributes ?? [] as $name) {
             $value = $attrs[$name] ?? null;
             if ($value !== null) {
-                $owned[$name] = is_string($value) ? $value : json_encode(
+                $owned[$name] = is_string($value) ? $value : (string)(new TreeNumbers())->encode(
                     $value,
                     JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
                     DeepJson::DEPTH,
