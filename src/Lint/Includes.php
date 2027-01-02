@@ -528,8 +528,8 @@ final class Includes
         $last = null;
         $heading = false;
         foreach (self::kids($node) as $i => $child) {
-            $key = self::placeKey($child);
-            $path = $key === null ? null : ($places[$key] ?? $places['claimed' . strstr($key, "\0")] ?? null);
+            $key = self::placeKey($child) ?? '';
+            $path = $places[$key] ?? null;
             if ($path !== null) {
                 $paths[$path] = '/children/' . $i;
             }
@@ -540,7 +540,8 @@ final class Includes
             $heading = $first === null ? ($child['type'] ?? '') === 'heading' : $heading;
             $first ??= $pos['startLine'] - 1;
             $end = $pos['endLine'];
-            $last = $path;
+            // The path below a claimed block does not hold in its expanded fallback, its place does.
+            $last = $path ?? $places['claimed' . strstr($key, "\0")] ?? null;
         }
         if ($heading && $last !== null) {
             $end = self::behind($last, $ends) ?? $end;

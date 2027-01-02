@@ -253,6 +253,21 @@ final class SectionDuplicates8736Test extends TestCase
         }
     }
 
+    public function testAFindingInANestedClaimedExtensionPointsAtTheInclude(): void
+    {
+        $text = "= B\n\n::: details\ntext **bold**\n:::\n";
+        $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
+        $paths = [];
+        $source = "::: details\n{{ f.crv #B }}\n:::\n";
+        foreach (Carve::lint($source, new Options(includes: $includes, extensions: [Details::bundle()])) as $entry) {
+            if ($entry->code->value === 'markdown-strong-double-star') {
+                $paths[] = $entry->path;
+            }
+        }
+
+        self::assertSame(['/children/0/fallback/0'], $paths);
+    }
+
     public function testTheSectionOfAnotherFileWithTheSameTextDoesNotCount(): void
     {
         $text = "= T\n\npara\n\n= Bad\n\n```js\ncode";
