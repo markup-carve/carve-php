@@ -244,19 +244,29 @@ final class TypedMarkdownLeaves implements TypedXrefText
      * A math reader decodes no reference, so the value stays as it is. An empty TeX group writes nothing and
      * keeps a `<` from opening a tag. A line that would open a block joins the line above, as TeX reads a line break as
      * a space. After a `%`, which can start a comment, the line break stays. TeX allows no blank line in a formula, and
-     * Markdown would end it there.
+     * Markdown would end it there. A display formula that ends with a line break closes as a fence, whose opening line
+     * holds no formula.
      */
-    private function mathText(string $value): string
+    private function mathText(string $value, bool $display): string
     {
-        $opener = '\n[ \t]*(?=>|(?:[*+-]|#{1,6}|1[.)])[ \t\n]|[=-]+[ \t]*\n|[*_-]{3}|```|~~~)';
-        $patterns = ['/\n(?:[ \t]*+\n)++/', '/<(?=[A-Za-z!?\/])/', '/%[^%\n]*' . $opener . '/', '/' . $opener . '/'];
+        $lines = (string)preg_replace('/\n[ \t]*+(?=\n)/', '', MarkdownSyntax::clean($value));
+        $opener = '\n[ \t]*+(?=>|(?:[*+-]|#{1,6}|1[.)])[ \t\n]|[=-]++[ \t]*+\n|[*_-]{3}|```|~~~)';
+        $patterns = ['/<(?=[A-Za-z!?\/])/', '/%[^%\n]*+' . $opener . '/', '/' . $opener . '/'];
+        $texts = ['<{}', '$0{}', ' '];
+        $last = $display ? strrpos($lines, "\n") : false;
+        if ($last !== false && trim(substr($lines, $last)) === '') {
+            $open = trim(substr($lines, 0, (int)strpos($lines, "\n"))) === '';
+            $lines = ($open ? '' : "\n") . $lines;
+            array_unshift($patterns, '/\A[ \t]*+' . $opener . '/');
+            array_unshift($texts, '$0{}');
+        }
 
-        return (string)preg_replace($patterns, ["\n", '<{}', '$0{}', ' '], MarkdownSyntax::clean($value));
+        return (string)preg_replace($patterns, $texts, $lines);
     }
 
     public function math(Math $node): string
     {
-        $value = $this->mathText($node->value);
+        $value = $this->mathText($node->value, $node->display);
         $number = $node->display && $node->number !== null
             ? ' ' . MarkdownSyntax::escapeText($node->numberPrefix ?? '') . ' ' . $node->number : '';
 

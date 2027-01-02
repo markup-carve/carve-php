@@ -134,4 +134,29 @@ final class MarkdownGfmEscapes7216Test extends TestCase
         self::assertSame("\$a % b\n{}> c > d\$\n", self::markdown("\$`a % b\n> c\n> d`"));
         self::assertSame("\$a > b - c\n-d\$\n", self::markdown("\$`a\n> b\n- c\n-d`"));
     }
+
+    public function testAFencedDisplayFormulaStaysOffTheLineOfItsOpeningFence(): void
+    {
+        self::assertSame("\$\$\n{}- a + b\n\$\$\n", self::markdown("\$\$`\n- a\n+ b\n`"));
+        self::assertSame("\$\$\na = b\n\$\$\n", self::markdown("\$\$`\na = b\n`"));
+        self::assertSame("\$\$\nx - a\n\$\$\n", self::markdown("\$\$`x\n- a\n`"));
+        self::assertSame("\$\$\nx\ny\n\$\$\n", self::markdown("\$\$`x\ny\n`"));
+    }
+
+    public function testALongRunInAFormulaDropsNothing(): void
+    {
+        $run = 1_000_001;
+        $letters = str_repeat('a', $run);
+        $values = [
+            'x' . str_repeat("\n", $run) . '* y' => '$x * y$',
+            "x\n" . str_repeat(' ', $run) . 'y' => "\$x\ny\$",
+            '%' . $letters . "\n- y" => '$%' . $letters . "\n{}- y\$",
+            '%' . $letters => '$%' . $letters . '$',
+        ];
+        foreach ($values as $value => $expected) {
+            $json = str_replace('"xQ"', (string)json_encode($value), Carve::encodeTree(Carve::parse('$`xQ`')));
+            $written = (new MarkdownExporter())->export(Carve::decodeTree($json))->output;
+            self::assertTrue($expected . "\n" === $written, substr($value, 0, 2) . ': ' . strlen($written) . ' bytes');
+        }
+    }
 }
