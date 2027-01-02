@@ -80,7 +80,7 @@ final class OutputFile
      */
     public function overAnInclude(string $command): ?self
     {
-        return $command !== 'fmt' && !$this->isInput && is_file($this->path) ? $this : null;
+        return $command !== 'fmt' && !$this->isInput ? $this : null;
     }
 
     /**
@@ -92,12 +92,17 @@ final class OutputFile
      */
     public function refuse(array $included): void
     {
-        try {
-            (new ReportPaths())->checkIncluded(['output' => $this->path], $included);
-        } catch (UsageError $e) {
-            $this->products = null;
+        $file = new FilePath($this->path, 'php://stdout');
+        // C2-T-015: an open stream is no file here, wherever the shell sends it.
+        if ($file->isStream() || str_starts_with($file->writable(), 'php://fd/')) {
+            return;
+        }
+        foreach (array_unique($included) as $path) {
+            if ($file->isFileOf(new FilePath($path))) {
+                $this->products = null;
 
-            throw $e;
+                throw new UsageError('--output names an included file: ' . $this->path);
+            }
         }
     }
 

@@ -250,8 +250,8 @@ trait CommandOperations
         if ((($parsed['values']['from-ast'] ?? false) || $parsed['command'] === 'migrate-ast') && !mb_check_encoding($source, 'UTF-8')) {
             throw new InputError($display . ': not UTF-8', 'input-unreadable');
         }
-        $read = new IncludedFiles(self::root($parsed, $file));
         // Formatting expands no includes, so it needs no include root.
+        $read = new IncludedFiles($parsed['command'] === 'fmt' ? null : self::root($parsed, $file));
         $options = $parsed['options'] + ($parsed['command'] === 'fmt' ? [] : self::includes($parsed, $file, $read));
         $reports = array_diff(array_filter(array_intersect_key($parsed['values'], self::REPORTS), is_string(...)), ['-']);
         $isStrict = in_array(true, array_intersect_key($options + $parsed['values'], ['strictLosses' => true, 'strict' => true]), true);

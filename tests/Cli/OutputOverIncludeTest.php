@@ -66,6 +66,7 @@ final class OutputOverIncludeTest extends TestCase
         yield 'the output is a hard link' => ['hard.crv', ['render', 'main.crv']];
         yield 'the include is a link' => ['child.crv', ['render', 'linked.crv']];
         yield 'a linked folder' => ['folder/leaf.crv', ['render', 'nested.crv']];
+        yield 'behind a folder that is missing' => ['none/../child.crv', ['render', 'main.crv']];
         yield 'an include as code' => ['child.crv', ['render', 'code.crv']];
         yield 'markdown' => ['child.crv', ['render', '--to', 'markdown', 'main.crv']];
         yield 'strict losses' => ['child.crv', ['render', '--strict-losses', 'lossy.crv']];
@@ -92,6 +93,30 @@ final class OutputOverIncludeTest extends TestCase
         self::assertStringStartsWith($error, $err);
         self::assertSame($before, $this->contents());
         self::assertFileDoesNotExist('new.json');
+    }
+
+    public function testAnOtherFileBehindALinkedFolderIsWritten(): void
+    {
+        mkdir('far/real', 0777, true);
+        symlink('far/real', 'link');
+        file_put_contents('far/child.crv', "d\n");
+
+        self::assertSame(0, $this->carve(['render', '-o', 'link/../child.crv', 'main.crv'])[0]);
+        // PHP follows the link, as the system does.
+        self::assertStringEqualsFile('far/child.crv', "<p>a</p>\n<p>b</p>\n");
+        self::assertStringEqualsFile('child.crv', "b\n");
+    }
+
+    public function testAnOpenStreamIsNoFile(): void
+    {
+        $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/bin/carve');
+        foreach (['/dev/stdout', 'php://stdout'] as $stream) {
+            file_put_contents('child.crv', "b\n");
+            exec($command . ' render -o ' . $stream . ' main.crv >>child.crv', $lines, $status);
+
+            self::assertSame(0, $status, $stream);
+            self::assertStringEqualsFile('child.crv', "b\n<p>a</p>\n<p>b</p>\n", $stream);
+        }
     }
 
     public function testAFileThatIsNoTextStays(): void

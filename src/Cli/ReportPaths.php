@@ -68,7 +68,7 @@ final class ReportPaths
     }
 
     /**
-     * @param array<string, string> $reports The path of each report flag, or of `output`, by the name of the flag.
+     * @param array<string, string> $reports The path of each report flag, by the name of the flag.
      * @param array<string> $included The files the includes of an input read.
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
