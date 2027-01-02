@@ -71,6 +71,8 @@ final class TypedDiffRenderer
 
     private DiffStructures $structures;
 
+    private DiffCaptions $captions;
+
     private FragmentDefinitions $oldDefinitions;
 
     private FragmentDefinitions $nextDefinitions;
@@ -121,6 +123,7 @@ final class TypedDiffRenderer
         $this->inlines = new DiffInlineAlignment($this->nodes, $profiled);
         $this->tokens = new DiffAlignment(static fn (string $token): string => $token);
         $this->structures = new DiffStructures($this, $markup, $this->nodes, $this->nextHtml->visible(...));
+        $this->captions = new DiffCaptions($this, $markup, $this->nextHtml->visible(...));
         $this->oldDefinitions = new FragmentDefinitions($old);
         $this->nextDefinitions = new FragmentDefinitions($next);
     }
@@ -674,18 +677,20 @@ final class TypedDiffRenderer
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
                 // A lone image has no text to mark inline, so a change to its inlines replaces the block.
                 return $this->sameNodes($left, $this->children($next) ?? []) && $this->markup->sameImage($before, $after)
-                    ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
+                    ? $this->captions->diff($after, $old, $next, $before) : $this->markup->replaced($before, $after);
             }
 
-            return $this->captionDiff($this->markup->replaceText($after, $this->inlineSteps($left, $next->children)), $old, $next);
+            $body = $this->markup->replaceText($after, $this->inlineSteps($left, $next->children));
+
+            return $this->captions->diff($body, $old, $next, $before);
         }
 
         return match (true) {
             $next instanceof BlockQuote && $old instanceof BlockQuote
-                => $this->captionDiff($this->structures->quote($old, $next, $after), $old, $next),
+                => $this->captions->diff($this->structures->quote($old, $next, $after), $old, $next, $before),
             $next instanceof ListNode && $old instanceof ListNode => $this->structures->list($old, $next, $after),
             $next instanceof Table && $old instanceof Table
-                => $this->captionDiff($this->structures->table($old, $next, $after), $old, $next),
+                => $this->captions->diff($this->structures->table($old, $next, $before, $after), $old, $next, $before),
             $next instanceof DefinitionList && $old instanceof DefinitionList => $this->structures->definitions($old, $next, $after),
             default => $this->markup->replaced($before, $after),
         };
@@ -762,35 +767,5 @@ final class TypedDiffRenderer
         }
 
         return false;
-    }
-
-    private function captionDiff(string $html, Node $old, Node $next): string
-    {
-        $a = $this->captionInlines($old);
-        $b = $this->captionInlines($next);
-        if ($a === null || $b === null) {
-            return $html;
-        }
-        $table = $next instanceof Table;
-        // The caption of a table stands before its cells, any other last in its figure, on a line of its own.
-        $open = $table ? strpos($html, '<caption') : strrpos($html, "\n  <figcaption");
-        $start = $open === false ? false : strpos($html, '>', $open);
-        $end = $table ? strpos($html, '</caption>') : strrpos($html, '</figcaption>');
-        if ($start === false || $end === false || $end < $start) {
-            return $html;
-        }
-
-        return substr($html, 0, $start + 1) . $this->inlineSteps($a, $b) . substr($html, $end);
-    }
-
-    /**
-     * @return list<\MarkupCarve\Carve\Ast\Node>|null
-     */
-    private function captionInlines(Node $node): ?array
-    {
-        $caption = $node instanceof Paragraph || $node instanceof BlockQuote || $node instanceof Table ? $node->caption : null;
-        $first = $caption?->children[0] ?? null;
-
-        return $first instanceof Node ? $this->children($first) : null;
     }
 }
