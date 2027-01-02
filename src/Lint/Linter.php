@@ -205,7 +205,7 @@ final class Linter
      *
      * @param array<string, mixed> $options
      */
-    private static function typedParse(array $options): TypedParse
+    public static function typedParse(array $options): TypedParse
     {
         $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
 
@@ -242,7 +242,7 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options Without `includes`.
      * @param \MarkupCarve\Carve\LintResult|null $parse Set to the entries of the parse and the count its cap held back.
-     * @param \MarkupCarve\Carve\LayoutResult|null $prepared
+     * @param \MarkupCarve\Carve\Block\LayoutEntries|\MarkupCarve\Carve\LayoutResult|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -250,7 +250,7 @@ final class Linter
         string $source,
         array $options,
         ?LintResult &$parse = null,
-        ?LayoutResult $prepared = null,
+        LayoutEntries|LayoutResult|null $prepared = null,
     ): array {
         // A lint run builds no cycles, so the collector would only rescan the growing tree.
         $gc = gc_enabled();
@@ -294,8 +294,12 @@ final class Linter
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function lintRun(string $source, array $options, ?LintResult &$parse, ?LayoutResult $prepared): array
-    {
+    private static function lintRun(
+        string $source,
+        array $options,
+        ?LintResult &$parse,
+        LayoutEntries|LayoutResult|null $prepared,
+    ): array {
         // The entries are read as arrays: decoding them into layout nodes only to serialize them again costs a parse
         // about a tenth of its time (carve-php#7243).
         $parsed = $prepared ?? self::typedParse($options)->withLayoutEntries($source);

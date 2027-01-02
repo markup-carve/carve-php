@@ -366,19 +366,34 @@ final class SectionDuplicates8736Test extends TestCase
         }
     }
 
-    public function testAFindingInANestedClaimedExtensionPointsAtTheInclude(): void
-    {
-        $text = "= B\n\n::: details\ntext **bold**\n:::\n";
+    /**
+     * C2-N-087: the fallback of an extension around the include holds the blocks of the file without their extensions.
+     *
+     * @param string $include
+     * @param string $text
+     * @param string $code
+     * @param string $path
+     */
+    #[TestWith(['{{ f.crv }}', "= B\n\n::: details\n**b**\n:::\n", 'markdown-strong-double-star', '/children/1/children/0'])]
+    #[TestWith(['{{ f.crv #B }}', "= B\n\n::: details\n**b**\n:::\n", 'markdown-strong-double-star', '/children/1/children/0'])]
+    #[TestWith(['{{ f.crv @lines:3-9 }}', "a\n\n::: details\n**b**\n:::\n", 'markdown-strong-double-star', '/children/0/children/0'])]
+    #[TestWith(['{{ f.crv #B }}', "{#r}\npara\n\n= B\n\n{#r}\n::: details\nx\n:::\n", 'duplicate-id', '/children/1'])]
+    public function testAFindingInANestedClaimedExtensionHasThePathOfItsBlock(
+        string $include,
+        string $text,
+        string $code,
+        string $path,
+    ): void {
         $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
         $paths = [];
-        $source = "::: details\n{{ f.crv #B }}\n:::\n";
+        $source = "::: details\n{$include}\n:::\n";
         foreach (Carve::lint($source, new Options(includes: $includes, extensions: [Details::bundle()])) as $entry) {
-            if ($entry->code->value === 'markdown-strong-double-star') {
+            if ($entry->code->value === $code) {
                 $paths[] = $entry->path;
             }
         }
 
-        self::assertSame(['/children/0/fallback/0'], $paths);
+        self::assertSame(['/children/0/fallback/0' . $path], $paths);
     }
 
     public function testTheSectionOfAnotherFileWithTheSameTextDoesNotCount(): void
