@@ -253,17 +253,25 @@ trait CommandOperations
             throw new InputError($display . ': not UTF-8', 'input-unreadable');
         }
         // Formatting expands no includes, so it needs no include root.
-        $options = $parsed['options'] + ($parsed['command'] === 'fmt' ? [] : self::includes($parsed, $file));
+        $read = new IncludedFiles($parsed['command'] === 'fmt' ? null : self::root($parsed, $file));
+        $options = $parsed['options'] + ($parsed['command'] === 'fmt' ? [] : self::includes($parsed, $file, $read));
         $reports = array_diff(array_filter(array_intersect_key($parsed['values'], self::REPORTS), is_string(...)), ['-']);
+        $isStrict = in_array(true, array_intersect_key($options + $parsed['values'], ['strictLosses' => true, 'strict' => true]), true);
+        $output = $out instanceof OutputFile ? $out->overAnInclude($parsed['command']) : null;
+        $overwrite = new IncludeOverwrite($read, $reports, $output, $isStrict);
         // A tree holds the text of its includes already, so reading one opens no other file.
-        if ($reports !== [] && str_contains($source, '{{') && !($parsed['values']['from-ast'] ?? false)) {
+        if ($overwrite->isEarly($source) && !($parsed['values']['from-ast'] ?? false)) {
             $typed = (new CliOptions(array_intersect_key($options, self::TREE_OPTIONS), CliOptions::PARSE))->options;
-            (new ReportPaths())->checkIncluded($reports, (new IncludedFiles(self::root($parsed, $file)))->of($source, $typed));
+            $overwrite->before(new IncludedFiles(self::root($parsed, $file)), $source, $typed);
         }
         $json = (bool)($parsed['values']['json'] ?? false);
         $handler = self::ONE_HANDLERS[$parsed['command']] ?? 'oneRender';
 
-        [$status, $record] = self::{$handler}($parsed, $file, $display, $source, $options, $json, $out, $err);
+        try {
+            [$status, $record] = self::{$handler}($parsed, $file, $display, $source, $options, $json, $out, $err);
+        } finally {
+            $overwrite->after();
+        }
 
         if (!isset($parsed['values']['report-includes'])) {
             return [$status, $record, null];
