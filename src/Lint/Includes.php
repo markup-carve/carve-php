@@ -345,7 +345,7 @@ final class Includes
         if ($text === null) {
             return;
         }
-        $options = is_array($node['options'] ?? null) ? $node['options'] : [];
+        $options = self::encoded($node['options'] ?? null);
         if (isset($options['code'])) {
             $this->codeInclude($node, $text, $path, $chain);
 
