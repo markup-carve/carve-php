@@ -46,9 +46,14 @@ final class Includes
     private array $out = [];
 
     /**
-     * The children path, the file text, the linted part and the file id of each expanded Carve include.
+     * The children path, the file text, the linted part and the include sites of each expanded Carve include.
      *
-     * @var list<array{string, string, array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null}, string}>
+     * @var list<array{
+     *     string,
+     *     string,
+     *     array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null},
+     *     array<\MarkupCarve\Carve\Diagnostics\IncludeSite>,
+     * }>
      */
     private array $parts = [];
 
@@ -339,7 +344,7 @@ final class Includes
             return;
         }
         $part = $this->part($node, $options, $text);
-        $this->parts[] = [$path . '/children/', $text, $part, $file];
+        $this->parts[] = [$path . '/children/', $text, $part, $chain];
         $entries = Linter::lintSource($part[0], $this->options, $parse);
         if (isset($node['section'])) {
             array_push($entries, ...$this->duplicates($parse->diagnostics ?? []));
@@ -403,19 +408,15 @@ final class Includes
             }
             if ($entry->file !== null && $entry->range !== null) {
                 $key = $entry->file . "\0" . $entry->range->startOffset . "\0" . $entry->code->value;
-                $at = $seen[$key] ?? null;
-                if ($at !== null) {
-                    // One include may leave the block out that another one holds.
-                    $out[$at] = $out[$at]->path === null && $entry->path !== null ? $entry : $out[$at];
-
+                if (isset($seen[$key])) {
                     continue;
                 }
-                $seen[$key] = count($out);
+                $seen[$key] = true;
             }
             $out[] = $entry;
         }
 
-        return array_values($out);
+        return $out;
     }
 
     /**
@@ -428,7 +429,7 @@ final class Includes
             return true;
         }
         if ($entry->path === null) {
-            return $this->inSomePart($entry->file, $entry->range->startOffset);
+            return $this->inOwnPart($entry, $entry->range->startOffset);
         }
         $deepest = null;
         foreach ($this->parts as $at) {
@@ -445,22 +446,17 @@ final class Includes
 
     /**
      * C2-N-086: a block without a place in the tree is one that the section of its file left out, or the content of an
-     * extension.
+     * extension. Its include sites tell the include that reached it.
      */
-    private function inSomePart(string $file, int $start): bool
+    private function inOwnPart(Diagnostic $entry, int $start): bool
     {
-        $known = false;
-        foreach ($this->parts as [, $text, $part, $id]) {
-            if ($id !== $file) {
-                continue;
+        foreach ($this->parts as [, $text, $part, $chain]) {
+            if ($chain == $entry->includedBy) {
+                return $this->inPart($start, $text, $part);
             }
-            if ($this->inPart($start, $text, $part)) {
-                return true;
-            }
-            $known = true;
         }
 
-        return !$known;
+        return true;
     }
 
     /**

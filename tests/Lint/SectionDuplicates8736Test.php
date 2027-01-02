@@ -109,6 +109,38 @@ final class SectionDuplicates8736Test extends TestCase
         self::assertSame(0, $twice[0]->includedBy[0]->range->startOffset ?? null);
     }
 
+    /**
+     * @return iterable<string, array{string, string, int}>
+     */
+    public static function claimedFences(): iterable
+    {
+        $block = "= A\n\npara\n\n= B\n\n::: details \"D\"\n```js\ncode\n:::\n";
+        $note = "= A\n\npara\n\n= B\n\npara[^n]\n\n[^n]: {#q}\n    ::: details \"D\"\n    ```js\n    code\n    :::\n\nend\n";
+        $twice = "{{ f.crv #A }}\n\n{{ f.crv #B }}\n";
+
+        yield 'behind the first section' => [$twice, $block, 16];
+        yield 'in the first section' => ["{{ f.crv #B }}\n\n{{ f.crv #A }}\n", $block, 0];
+        yield 'in a note the first section appends' => [$twice, $note, 16];
+        yield 'in both' => ["{{ f.crv #B }}\n\n{{ f.crv }}\n", $block, 0];
+    }
+
+    /**
+     * C2-N-086, C2-N-087: the first include whose section holds the fence supplies the sites.
+     */
+    #[DataProvider('claimedFences')]
+    public function testAFenceInAClaimedExtensionNamesTheIncludeThatHoldsIt(string $source, string $text, int $site): void
+    {
+        $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
+        $sites = [];
+        foreach (Carve::lint($source, new Options(extensions: [Details::bundle()], includes: $includes)) as $entry) {
+            if ($entry->code->value === 'unclosed-code-fence') {
+                $sites[] = $entry->includedBy[0]->range->startOffset ?? null;
+            }
+        }
+
+        self::assertSame([$site], $sites);
+    }
+
     public function testTheSectionOfAnotherFileWithTheSameTextDoesNotCount(): void
     {
         $text = "= T\n\npara\n\n= Bad\n\n```js\ncode";
