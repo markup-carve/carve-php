@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
-use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\DeepJson;
-use stdClass;
 
 /**
- * The tree of a source as JSON objects, to find where a fix changed more than the attributes of its code block.
+ * The tree of a source, to find where a fix changed more than the attributes of its code block.
  *
  * @internal
  */
@@ -36,6 +37,11 @@ final class FenceTree
      */
     private array $expected = [];
 
+    /**
+     * @var array<class-string, list<string>>
+     */
+    private array $names = [];
+
     public function __construct(string $source)
     {
         $this->document = Carve::parse($source);
@@ -53,30 +59,9 @@ final class FenceTree
     {
         $this->differing = [];
         $this->expected = $expected;
-        $all = [0, PHP_INT_MAX];
-        if (count($this->document->children) !== count($after->document->children)) {
-            return [$all];
-        }
-        $this->compareNodes($this->json($this->document->withChildren([])), $this->json($after->document->withChildren([])), $all);
-        foreach ($this->document->children as $at => $child) {
-            $this->compareNodes($this->block($child), $after->block($after->document->children[$at]), $all);
-        }
+        $this->compareObjects($this->document, $after->document, [0, PHP_INT_MAX]);
 
         return $this->differing;
-    }
-
-    /**
-     * One top-level block at a time: the objects of a whole document take many times the memory of its nodes. The length of
-     * the source sets how much the abbreviations may expand.
-     */
-    private function block(BlockContent $child): stdClass
-    {
-        return $this->json(new Document([$child], srcByteLength: $this->document->srcByteLength));
-    }
-
-    private function json(Document $document): stdClass
-    {
-        return (object)DeepJson::decode(Carve::encodeTree($document));
     }
 
     /**
@@ -85,8 +70,10 @@ final class FenceTree
     public function codeBlocks(): array
     {
         $blocks = [];
-        foreach ($this->document->children as $child) {
-            array_push($blocks, ...$this->codeBlocksOf($this->block($child)));
+        foreach ((new NodeWalker($this->document))->filter(CodeBlock::class) as $block) {
+            if ($block instanceof CodeBlock && $block->pos !== null) {
+                $blocks[] = [$block->pos->startOffset, $block->pos->endOffset, $this->parts($block->attrs)];
+            }
         }
         sort($blocks);
 
@@ -94,131 +81,101 @@ final class FenceTree
     }
 
     /**
-     * @return list<array{int, int, list<string>}>
-     */
-    private function codeBlocksOf(stdClass $root): array
-    {
-        $blocks = [];
-        $pending = [$root];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            $fields = $this->fields($node);
-            $range = ($fields['type'] ?? null) === 'code_block' ? $this->range($node) : null;
-            if ($range !== null) {
-                $blocks[] = [...$range, $this->parts($fields['attrs'] ?? null)];
-            }
-            foreach ($fields as $value) {
-                foreach (is_array($value) ? $value : [$value] as $child) {
-                    if ($child instanceof stdClass) {
-                        $pending[] = $child;
-                    }
-                }
-            }
-        }
-
-        return $blocks;
-    }
-
-    /**
-     * @param \stdClass $before
-     * @param \stdClass $after
+     * @param object $before A node or a value of one.
+     * @param object $after
      * @param array{int, int} $around The range of the node that holds the two.
      */
-    private function compareNodes(stdClass $before, stdClass $after, array $around): void
+    private function compareObjects(object $before, object $after, array $around): void
     {
-        $around = $this->range($before) ?? $around;
-        $own = $this->fields($before);
-        $parts = ($own['type'] ?? null) === 'code_block' ? $this->expected[$around[0]] ?? [] : [];
-        if ($parts !== []) {
-            $own['attrs'] = $this->withParts($own['attrs'] ?? null, $parts);
+        if ($before::class !== $after::class) {
+            $this->differing[] = $around;
+
+            return;
         }
-        $other = $this->fields($after);
-        foreach (array_keys($own + $other) as $key) {
-            if (!isset(self::PLACES[$key])) {
-                $this->compare($own[$key] ?? null, $other[$key] ?? null, $around);
+        $pos = $this->value($before, 'pos');
+        $around = $pos instanceof Position ? [$pos->startOffset, $pos->endOffset] : $around;
+        $parts = $before instanceof CodeBlock ? $this->expected[$around[0]] ?? [] : [];
+        foreach ($this->names[$before::class] ??= array_keys(get_object_vars($before)) as $name) {
+            if ($name === 'attrs' && $before instanceof CodeBlock) {
+                $this->compare($this->withParts($before->attrs, $parts), $this->value($after, $name), $around);
+            } elseif (!isset(self::PLACES[$name])) {
+                $this->compare($this->value($before, $name), $this->value($after, $name), $around);
             }
         }
     }
 
     /**
-     * @param \stdClass|array<\stdClass|array<string>|string>|string|float|int|bool|null $before
-     * @param \stdClass|array<\stdClass|array<string>|string>|string|float|int|bool|null $after
+     * @param object|array<object|array<string>|string>|string|float|int|bool|null $before
+     * @param object|array<object|array<string>|string>|string|float|int|bool|null $after
      * @param array{int, int} $around
      */
     private function compare(
-        stdClass|array|string|float|int|bool|null $before,
-        stdClass|array|string|float|int|bool|null $after,
+        object|array|string|float|int|bool|null $before,
+        object|array|string|float|int|bool|null $after,
         array $around,
     ): void {
-        if ($before instanceof stdClass && $after instanceof stdClass) {
-            $this->compareNodes($before, $after, $around);
-        } elseif (is_array($before) && is_array($after) && count($before) === count($after)) {
+        if ($before === $after) {
+            return;
+        }
+        if (is_object($before) && is_object($after)) {
+            $this->compareObjects($before, $after, $around);
+        } elseif (is_array($before) && is_array($after) && array_keys($before) === array_keys($after)) {
             foreach ($before as $at => $value) {
-                $this->compare($value, $after[$at] ?? null, $around);
+                $this->compare($value, $after[$at], $around);
             }
-        } elseif ($before !== $after) {
+        } else {
             $this->differing[] = $around;
         }
     }
 
     /**
-     * @return array{int, int}|null The offsets of a node.
+     * One property by its name: `get_object_vars()` leaves a table in each object, which the tree then holds.
+     *
+     * @return object|array<object|array<string>|string>|string|float|int|bool|null
      */
-    private function range(stdClass $node): ?array
+    private function value(object $owner, string $name): object|array|string|float|int|bool|null
     {
-        $pos = isset($node->type) ? $node->pos ?? null : null;
+        /** @var object|array<object|array<string>|string>|string|float|int|bool|null $value */
+        $value = $owner->{$name} ?? null;
 
-        return $pos instanceof stdClass && is_int($pos->startOffset ?? null) && is_int($pos->endOffset ?? null)
-            ? [$pos->startOffset, $pos->endOffset] : null;
+        return $value;
     }
 
     /**
-     * @return array<string, \stdClass|array<\stdClass|array<string>|string>|string|float|int|bool|null>
-     */
-    private function fields(stdClass $node): array
-    {
-        /** @var array<string, \stdClass|array<\stdClass|array<string>|string>|string|float|int|bool|null> $fields */
-        $fields = get_object_vars($node);
-
-        return $fields;
-    }
-
-    /**
-     * @param \stdClass|array<\stdClass|array<string>|string>|string|float|int|bool|null $attrs
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param list<string> $parts
      */
-    private function withParts(stdClass|array|string|float|int|bool|null $attrs, array $parts): stdClass
+    private function withParts(?Attributes $attrs, array $parts): ?Attributes
     {
-        /** @var array{classes?: list<string>, keyValues?: list<array{string, string}>} $fields */
-        $fields = $attrs instanceof stdClass ? get_object_vars($attrs) : [];
+        if ($parts === []) {
+            return $attrs;
+        }
+        $classes = $attrs->classes ?? [];
+        $keyValues = $attrs->keyValues ?? [];
         foreach ($parts as $part) {
             if ($part[0] === '.') {
-                $fields['classes'][] = substr($part, 1);
+                $classes[] = substr($part, 1);
             } else {
                 [$key, $value] = explode('=', $part, 2) + ['', ''];
-                $fields['keyValues'][] = [$key, $value];
+                $keyValues[] = [$key, $value];
             }
         }
 
-        return (object)$fields;
+        return new Attributes($attrs?->id, $classes === [] ? null : $classes, $keyValues === [] ? null : $keyValues);
     }
 
     /**
      * The classes and the keys with their values, as an attribute line writes the moved ones.
      *
-     * @param \stdClass|array<\stdClass|array<string>|string>|string|float|int|bool|null $attrs
-     *
      * @return list<string>
      */
-    private function parts(stdClass|array|string|float|int|bool|null $attrs): array
+    private function parts(?Attributes $attrs): array
     {
-        /** @var array{classes?: list<string>, keyValues?: list<array{string, string}>} $fields */
-        $fields = $attrs instanceof stdClass ? get_object_vars($attrs) : [];
         $parts = [];
-        foreach ($fields['classes'] ?? [] as $class) {
+        foreach ($attrs->classes ?? [] as $class) {
             $parts[] = '.' . $class;
         }
-        foreach ($fields['keyValues'] ?? [] as [$key, $value]) {
+        foreach ($attrs->keyValues ?? [] as [$key, $value]) {
             $parts[] = $key . '=' . $value;
         }
 

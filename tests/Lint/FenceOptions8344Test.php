@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Cli\FenceTree;
 use MarkupCarve\Carve\Cli\Fixer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -161,6 +162,21 @@ final class FenceOptions8344Test extends TestCase
         $source .= "\n%% " . str_repeat('y', 137_501 - strlen($source) - 5) . "\n";
 
         self::assertSame($source, Fixer::fix($source, []));
+    }
+
+    /**
+     * The trees of a large list are already in memory, so a comparison has to get by without copies of them.
+     */
+    public function testTheComparisonOfALargeListTakesLittleMemory(): void
+    {
+        $before = new FenceTree(str_repeat("- a\n", 2000) . "\n```js {1}\na\n```\n");
+        $after = new FenceTree(str_repeat("- a\n", 2000) . "\n{data-highlight=1}\n```js\na\n```\n");
+        memory_reset_peak_usage();
+        $held = memory_get_usage();
+
+        self::assertSame([], $before->differences($after, [8001 => ['data-highlight=1']]));
+        self::assertSame([[8001, 8031, ['data-highlight=1']]], $after->codeBlocks());
+        self::assertLessThan(1_048_576, memory_get_peak_usage() - $held);
     }
 
     /**
