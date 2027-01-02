@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
  * An include directive as source text, from the fields of its node (C2-H-133, C2-H-171, C2-W-058).
@@ -46,6 +47,10 @@ final class IncludeDirective
             if (is_string($invalid)) {
                 $parts[] = $invalid;
             }
+        }
+        // C2-B-237: alone in the directive, a bare `$name` reads as a snippet use.
+        if (count($parts) === 2 && $parts[1][0] === '$' && Syntax::isName(substr($parts[1], 1))) {
+            $parts[1] = '"' . $parts[1] . '"';
         }
         $parts[] = Shape::INCLUDE_CLOSE;
 
