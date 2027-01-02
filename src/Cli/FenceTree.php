@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\DeepJson;
 use stdClass;
@@ -20,7 +22,7 @@ final class FenceTree
      */
     private const PLACES = ['pos' => true, 'segments' => true, 'srcByteLength' => true];
 
-    private readonly stdClass $root;
+    private readonly Document $document;
 
     /**
      * The ranges of the innermost nodes that differ.
@@ -36,7 +38,7 @@ final class FenceTree
 
     public function __construct(string $source)
     {
-        $this->root = (object)DeepJson::decode(Carve::encodeTree(Carve::parse($source)));
+        $this->document = Carve::parse($source);
     }
 
     /**
@@ -51,9 +53,26 @@ final class FenceTree
     {
         $this->differing = [];
         $this->expected = $expected;
-        $this->compareNodes($this->root, $after->root, [0, PHP_INT_MAX]);
+        $all = [0, PHP_INT_MAX];
+        if (count($this->document->children) !== count($after->document->children)) {
+            return [$all];
+        }
+        $this->compareNodes($this->json($this->document->withChildren([])), $this->json($after->document->withChildren([])), $all);
+        foreach ($this->document->children as $at => $child) {
+            $this->compareNodes($this->json($child), $this->json($after->document->children[$at]), $all);
+        }
 
         return $this->differing;
+    }
+
+    /**
+     * One top-level block at a time: the objects of a whole document take many times the memory of its nodes.
+     */
+    private function json(Node $node): stdClass
+    {
+        $document = $node instanceof Document ? $node : new Document([$node]);
+
+        return (object)DeepJson::decode(Carve::encodeTree($document));
     }
 
     /**
@@ -62,7 +81,21 @@ final class FenceTree
     public function codeBlocks(): array
     {
         $blocks = [];
-        $pending = [$this->root];
+        foreach ($this->document->children as $child) {
+            array_push($blocks, ...$this->codeBlocksOf($this->json($child)));
+        }
+        sort($blocks);
+
+        return $blocks;
+    }
+
+    /**
+     * @return list<array{int, int, list<string>}>
+     */
+    private function codeBlocksOf(stdClass $root): array
+    {
+        $blocks = [];
+        $pending = [$root];
         while ($pending !== []) {
             $node = array_pop($pending);
             $fields = $this->fields($node);
@@ -78,7 +111,6 @@ final class FenceTree
                 }
             }
         }
-        sort($blocks);
 
         return $blocks;
     }

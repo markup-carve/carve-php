@@ -103,6 +103,10 @@ final class FenceOptions8344Test extends TestCase
                 "\u{feff}\n```js {1}\na\n```\n",
                 "\u{feff}\n{data-highlight=1}\n```js\na\n```\n",
             ],
+            'a tab in the attributes of an item' => [
+                "-{title=\"a\tb\"} ```js {1}\n                run()\n                ```\n",
+                "-{title=\"a\tb\"} {data-highlight=1}\n                ```js\n                run()\n                ```\n",
+            ],
             'a footnote' => [
                 "A[^n]\n\n[^n]: ```js {1}\n      run()\n      ```\n",
                 "A[^n]\n\n[^n]: {data-highlight=1}\n      ```js\n      run()\n      ```\n",
@@ -141,6 +145,14 @@ final class FenceOptions8344Test extends TestCase
 
         self::assertSame(str_repeat("- - {data-highlight=1}\n    ```diff\n    + added\n    ```\n\n", $count), $fixed);
         self::assertEquals(['djot-plus-bullet' => 2 * $count, 'fence-title-syntax' => $count], $counts);
+    }
+
+    public function testAnExampleInACodeBlockStaysBehindAPlusBullet(): void
+    {
+        self::assertSame(
+            "- ````markdown\n  ```js {1}\n  a\n  ```\n  ````\n",
+            Fixer::fix("+ ````markdown\n  ```js {1}\n  a\n  ```\n  ````\n", ['rules' => ['djot-plus-bullet' => 'on']]),
+        );
     }
 
     /**

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\LineOptions\FenceLineOptionsParser;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * @internal
@@ -194,7 +195,7 @@ final class FenceLineOptionsFix
             if ($end < 0) {
                 return null;
             }
-            $out .= str_repeat(' ', mb_strlen(substr($prefix, $at, $end - $at), 'UTF-8'));
+            $out .= str_repeat(' ', Utf8::columnBehind($prefix, 0, $end, 0) - Utf8::columnBehind($prefix, 0, $at, 0));
             $at = $end;
         }
 

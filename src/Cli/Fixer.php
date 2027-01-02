@@ -458,16 +458,16 @@ final class Fixer
             $edits[] = new FixEdit($edit[0], $edit[1], $edit[2], $edit[3], $site, $edit[4] ?? null);
         }
 
-        // The tree of a source with moved fence options can only be compared where nothing else was edited.
-        $moves = array_values(array_filter($edits, static fn (FixEdit $edit): bool => $edit->fence !== null));
-        if ($moves !== []) {
-            return $moves;
-        }
-
         // A new item can turn the lines below it into code, so the other edits wait for a pass without one.
         $opened = $this->bulletEdits($findings, $bullets, $kept);
         if ($opened !== []) {
             return $opened;
+        }
+
+        // The tree of a source with moved fence options can only be compared where nothing else was edited.
+        $moves = array_values(array_filter($edits, static fn (FixEdit $edit): bool => $edit->fence !== null));
+        if ($moves !== []) {
+            return $moves;
         }
 
         // The edits of a heading hold only together, so they wait for a pass without other edits to conflict with.
