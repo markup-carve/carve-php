@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Layout\LayoutWrap;
 use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
@@ -60,8 +61,7 @@ trait TableWriterRules4
                     return [];
                 }
                 $starts[$wrap->path] = true;
-            } elseif ($target !== null && $wrap->offset > 0 && ($this->w->read->value($target)[$wrap->offset - 1] ?? '') !== ' ') {
-                // An edited text has no joining space there, and the split would drop a byte of it.
+            } elseif ($target !== null && !$this->joinsText($cell, $path, $target, $wrap)) {
                 return [];
             } else {
                 $points[] = [$wrap->path, $wrap->offset];
@@ -74,6 +74,28 @@ trait TableWriterRules4
         $this->w->wrapStarts += $starts;
 
         return $lines;
+    }
+
+    /**
+     * Whether the recorded break still has its joining space, without which the split would drop a byte of an edited text.
+     * Below a row that the cell spans, the fragment also has to read back with the text before it: no other blank at the
+     * break, and a text starts a fragment only where its place does (C2-L-021).
+     */
+    private function joinsText(Node $cell, string $path, Node $text, LayoutWrap $wrap): bool
+    {
+        $value = $this->w->read->value($text);
+        $offset = $wrap->offset;
+        if ($offset > 0 && ($value[$offset - 1] ?? '') !== ' ') {
+            return false;
+        }
+        if (($wrap->row ?? 0) === 0) {
+            return true;
+        }
+        if (strspn($value, " \t", $offset) > 0 || ($offset > 1 && strspn($value, " \t", $offset - 2, 1) > 0)) {
+            return false;
+        }
+
+        return $offset > 0 || $this->startsFragment($cell, $path, $wrap->path);
     }
 
     /**

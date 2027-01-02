@@ -112,4 +112,27 @@ final class TableCellHardBreakFragment7898Test extends TestCase
             self::assertSame($expected, Carve::writeWithDiagnostics($tree, null, $parsed->layout)->source);
         }
     }
+
+    /**
+     * C2-L-006, C2-L-021: below a covered row, a fragment that would not read back with the text before it is joined.
+     */
+    public function testAnEditedFragmentThatWouldNotReadBackIsJoined(): void
+    {
+        $text = static fn (string $value): array => ['type' => 'text', 'value' => $value];
+        $strong = ['type' => 'strong', 'children' => [$text('c')]];
+        foreach (
+            [
+                ["| a |\n| ^ |\n+ b |\n", [$text('a  b')], "| a  b |\n| ^ |\n+ |\n"],
+                ["| ab |\n| ^ |\n+ b |\n", [$text('a  b')], "| a  b |\n| ^ |\n+ |\n"],
+                ["| a\\ |\n| ^ |\n+ b |\n", [$text('a'), $strong, $text('b')], "| a{*c*}b |\n| ^ |\n+ |\n"],
+            ] as [$source, $children, $expected]
+        ) {
+            $parsed = Carve::parseWithLayout($source);
+            $tree = json_decode(Carve::encodeTree($parsed->tree), false, 512, JSON_THROW_ON_ERROR);
+            $tree->children[0]->children[0]->children[0]->children[0]->children[0]->children = $children;
+            $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)), null, $parsed->layout);
+            self::assertSame($expected, $written->source);
+            self::assertSame([], $written->diagnostics);
+        }
+    }
 }
