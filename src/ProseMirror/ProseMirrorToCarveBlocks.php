@@ -63,7 +63,11 @@ trait ProseMirrorToCarveBlocks
                 continue;
             }
             $this->ignored[] = new IgnoredAttribute($path, $type, (string)$attribute, new JsonValue(
-                (string)(new TreeNumbers())->encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, DeepJson::DEPTH),
+                (string)(new TreeNumbers())->encode(
+                    $value,
+                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+                    DeepJson::DEPTH,
+                ),
             ));
         }
         $this->ignoredChildren($pm, 'marks', $path, true);
