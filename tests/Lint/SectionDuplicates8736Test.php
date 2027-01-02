@@ -96,6 +96,74 @@ final class SectionDuplicates8736Test extends TestCase
         self::assertSame($expected, $found);
     }
 
+    /**
+     * @param string $source
+     * @param list<array{string, string|null, int}> $expected
+     */
+    #[DataProvider('unclosed')]
+    public function testRenderReportsAFenceWithoutACloserInItsSectionOnly(string $source, array $expected): void
+    {
+        $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse("= T\n\npara\n\n= Bad\n\n```js\ncode", 'f.crv'));
+        $options = new Options(includes: $includes);
+        foreach ([Carve::renderWithDiagnostics($source, $options), Engine::parseWithDiagnostics($source, $options)] as $result) {
+            self::assertSame($expected, array_map(
+                static fn (Diagnostic $entry): array => [$entry->code->value, $entry->path, $entry->range->startOffset ?? -1],
+                $result->diagnostics,
+            ));
+        }
+    }
+
+    public function testRenderReportsAFenceInADefinitionTheSectionAppends(): void
+    {
+        $text = "= T\n\npara[^n]\n\n= Bad\n\n[^n]: {#q}\n    ```js\n    code\n";
+        $options = new Options(includes: new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv')));
+        $source = "{{ f.crv #T }}\n";
+        foreach ([Carve::renderWithDiagnostics($source, $options), Engine::parseWithDiagnostics($source, $options)] as $result) {
+            self::assertSame(['/children/0/children/2/children/0'], array_column($result->diagnostics, 'path'));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<array{string, string}>}>
+     */
+    public static function appended(): iterable
+    {
+        $note = "= T\n\npara\n\n= Bad\n\n[^n]: {#q}\n    = H\n\n    para\n";
+        $clamps = [
+            ['include-heading-clamp', '/children/0/children/0'],
+            ['include-heading-clamp', '/children/0/children/2/children/0'],
+        ];
+
+        yield 'a heading beside a section' => ["{{ f.crv #T @shift:-1 }}\n", $note, $clamps];
+        yield 'a heading beside selected lines' => ["{{ f.crv @lines:1-3 @shift:-1 }}\n", $note, $clamps];
+        yield 'an include beside selected lines' => [
+            "{{ f.crv @lines:1-1 }}\n",
+            "para\n\n[^n]: {#q}\n    {{ gone }}\n",
+            [['include-not-found', '/children/0/children/1/children/0']],
+        ];
+    }
+
+    /**
+     * C2-N-031, C2-N-048: the definitions of the file are children of the include, and the expansion reports on them.
+     *
+     * @param string $source
+     * @param string $text
+     * @param list<array{string, string}> $expected
+     */
+    #[DataProvider('appended')]
+    public function testTheExpansionReportsOnADefinitionOutsideTheSelection(string $source, string $text, array $expected): void
+    {
+        $includes = new Includes(static fn (IncludeRequest $request): IncludeResponse => $request->path === 'f.crv'
+            ? new IncludeResponse($text, 'f.crv')
+            : new IncludeResponse(failure: IncludeFailure::NotFound));
+        $found = array_map(
+            static fn (Diagnostic $entry): array => [$entry->code->value, $entry->path],
+            Carve::lint($source, new Options(includes: $includes)),
+        );
+
+        self::assertSame($expected, $found);
+    }
+
     public function testAFindingInsideAClaimedExtensionIsKept(): void
     {
         $includes = new Includes(static fn (IncludeRequest $request): IncludeResponse|IncludeFailure => $request->path === 'f.crv'

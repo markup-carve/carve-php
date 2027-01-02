@@ -20,7 +20,6 @@ final readonly class TypedFindingNote
      * @param string|null $message
      * @param \MarkupCarve\Carve\Diagnostics\ByteRange|null $range
      * @param \MarkupCarve\Carve\Diagnostics\TypedFindingOrigin|null $origin
-     * @param bool $detached The block is not in the tree (a section include left it out): the finding has no path.
      */
     public function __construct(
         public Frame $frame,
@@ -29,7 +28,6 @@ final readonly class TypedFindingNote
         public ?string $message = null,
         public ?ByteRange $range = null,
         public ?TypedFindingOrigin $origin = null,
-        public bool $detached = false,
     ) {
     }
 }

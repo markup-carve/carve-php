@@ -108,51 +108,18 @@ final class TypedFindings
     }
 
     /**
-     * Takes over the findings of a section include's file (C2-N-025): a finding on a block the section leaves out keeps
-     * no path. `$whole` is the closed parse of the same file, which holds those blocks.
+     * C2-N-086: takes over the findings of a section include's file; a block that the section left out reports nothing.
      *
      * @param self $inner
-     * @param self $whole
-     * @param \Closure(\MarkupCarve\Carve\Block\Frame): bool $selected
+     * @param \Closure(\MarkupCarve\Carve\Block\Frame): bool $held
      */
-    public function adoptSection(self $inner, self $whole, Closure $selected): void
+    public function adoptSection(self $inner, Closure $held): void
     {
-        $twins = $whole->notes;
         foreach ($inner->notes as $note) {
-            if ($selected($note->frame)) {
+            if ($held($note->frame)) {
                 $this->notes[] = $note;
-
-                continue;
-            }
-            $this->notes[] = $this->detached($note, $twins);
-        }
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Diagnostics\TypedFindingNote $note
-     * @param array<int, \MarkupCarve\Carve\Diagnostics\TypedFindingNote> $twins
-     *
-     * @throws \LogicException
-     */
-    private function detached(TypedFindingNote $note, array &$twins): TypedFindingNote
-    {
-        foreach ($twins as $at => $twin) {
-            if ($twin->code === $note->code && $twin->frame->start === $note->frame->start && $twin->from === $note->from) {
-                unset($twins[$at]);
-
-                return new TypedFindingNote(
-                    $twin->frame,
-                    $twin->code,
-                    $twin->from,
-                    $twin->message,
-                    $twin->range,
-                    $twin->origin ?? $note->origin,
-                    true,
-                );
             }
         }
-
-        throw new LogicException('A section file finding is absent from the closed parse of the file');
     }
 
     /**
@@ -605,7 +572,7 @@ final class TypedFindings
         }
         $targets = [];
         foreach ($this->notes as $note) {
-            if (!$note->detached && $note->frame->handle instanceof Node) {
+            if ($note->frame->handle instanceof Node) {
                 $targets[] = $note->frame->handle;
             }
         }
@@ -614,11 +581,6 @@ final class TypedFindings
         $out = [];
         foreach ($this->notes as $note) {
             $node = $note->frame->handle;
-            if ($note->detached && $node instanceof Node) {
-                $out[] = $this->diagnostic($note, $node, null);
-
-                continue;
-            }
             if (!$node instanceof Node || !isset($paths[$node])) {
                 throw new LogicException('Typed finding target is absent from the closed tree');
             }

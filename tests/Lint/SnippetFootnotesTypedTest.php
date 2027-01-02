@@ -52,6 +52,31 @@ final class SnippetFootnotesTypedTest extends TestCase
                 ['child.crv' => "{\$s}: [^n]\n\n{{ \$s }}\n\n[^n]: Child\n"],
                 ["child.crv\0" . '22'],
             ],
+            'unused included note marks nothing' => [
+                "{{ child.crv @lines:3-3 }}\n",
+                ['child.crv' => "[^n]: one {{ \$v }}[^m]\n\n[^m]: two\n"],
+                [],
+            ],
+            'unused included note does not mark an outer one' => [
+                "{{ child.crv }}\n\n[^o]: outer\n",
+                ['child.crv' => "see\n\n[^k]: q[^o] {{ \$v }}\n"],
+                [],
+            ],
+            'included note reached from a used one' => [
+                "{{ child.crv }}\n\n[^o]: outer\n",
+                ['child.crv' => "see[^k]\n\n[^k]: q[^o] {{ \$v }}\n"],
+                ["\0" . '17', "child.crv\0" . '9'],
+            ],
+            'copy inside a used note' => [
+                "see[^k]\n\n{{ child.crv }}\n\n[^k]: {{ \$v }}\n",
+                ['child.crv' => "{\$v}: a[^m]\n\n[^m]: two\n"],
+                ["\0" . '26', "child.crv\0" . '13'],
+            ],
+            'copy inside an included note that a copy uses' => [
+                "{{ child.crv }}\n\nsee {{ \$w }}\n",
+                ['child.crv' => "{\$w}: b[^k]\n\n[^k]: x {{ \$v }}\n\n[^m]: two\n\n{\$v}: a[^m]\n"],
+                ["child.crv\0" . '13', "child.crv\0" . '31'],
+            ],
         ];
     }
 

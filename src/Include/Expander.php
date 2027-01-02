@@ -310,7 +310,6 @@ final class Expander
         );
         $this->abbreviations[$id] = self::ownAbbreviations($document) + $inherited;
         $this->linkKeys[$id] = self::ownLinkKeys($document) + $inheritedLinks;
-        $this->findings->merge($notes, $id);
         if (is_string($node->f['section'] ?? null)) {
             Resolver::resolve($document, $selected, $this->options);
             $children = Section::select($document, $node->f['section']);
@@ -320,7 +319,9 @@ final class Expander
                 return false;
             }
             $node->children = $children;
+            $this->findings->mergeWithin($notes, $id, $node);
         } else {
+            $this->findings->merge($notes, $id);
             $node->children = $document->children ?? [];
         }
         if ($offset + $bom !== 0) {

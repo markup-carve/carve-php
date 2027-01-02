@@ -59,6 +59,27 @@ final class Findings
     }
 
     /**
+     * C2-N-086: a block of the file that the section left out reports nothing.
+     *
+     * @param self $other
+     * @param string $file
+     * @param \MarkupCarve\Carve\Node $include The include that holds the selected blocks.
+     */
+    public function mergeWithin(self $other, string $file, Node $include): void
+    {
+        if ($other->notes === []) {
+            return;
+        }
+        $held = self::paths($include);
+        foreach ($other->notes as $at => [, $node]) {
+            if ($node !== null && !isset($held[$node])) {
+                unset($other->notes[$at]);
+            }
+        }
+        $this->merge($other, $file);
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Node $doc
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>

@@ -453,12 +453,13 @@ final class Includes
 
     /**
      * Whether an entry of the expanded parse stands in the linted part of the include that reached it; a selection
-     * appends definitions of its file that it did not select (C2-N-020). The path of an entry below an extension differs
-     * from the one of the walk, its include sites do not.
+     * appends definitions of its file that it did not select (C2-N-020, C2-N-031). What the expansion itself reports
+     * counts there too (C2-N-048). The path of an entry below an extension differs from the one of the walk, its include
+     * sites do not.
      */
     private function inLintedPart(Diagnostic $entry): bool
     {
-        if ($entry->file === null || $entry->range === null) {
+        if ($entry->file === null || $entry->range === null || str_starts_with($entry->code->value, 'include-')) {
             return true;
         }
         $at = $this->parts[$this->chainKey($entry->includedBy ?? [])] ?? null;

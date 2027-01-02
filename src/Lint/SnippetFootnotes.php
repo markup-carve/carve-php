@@ -60,9 +60,9 @@ final class SnippetFootnotes
     private array $used = [];
 
     /**
-     * The document's definitions a mark used, whose marks are read once each.
+     * The definitions a mark used with the expanded includes around each, whose marks are read once each.
      *
-     * @var list<\MarkupCarve\Carve\Ast\Node\Footnote>
+     * @var list<array{\MarkupCarve\Carve\Ast\Node\Footnote, list<\MarkupCarve\Carve\Ast\Node\IncludeNode>}>
      */
     private array $queue = [];
 
@@ -77,11 +77,6 @@ final class SnippetFootnotes
         $this->tree->registry();
         $this->scopes = $this->tree->scopes();
         $this->origins = new TypedViewOrigins();
-        foreach ($document->children as $child) {
-            if ($child instanceof Footnote) {
-                $this->notes[$child->key] ??= $child;
-            }
-        }
     }
 
     /**
@@ -96,13 +91,15 @@ final class SnippetFootnotes
         $expander = new TypedMarkdownSnippets($document, $refs);
         $refs->targets = new TypedMarkdownTargets($expander, $document);
         $view = $expander->expandWithOrigins($document, $walk->origins);
-        foreach ($view->children as $child) {
-            if (!$child instanceof Footnote) {
-                $walk->walk([$child], []);
-            }
+        $files = $expander->copyFiles();
+        foreach ($walk->scopes as $name => $scope) {
+            $walk->scopes[$name] = array_map($files->placed(...), $scope);
         }
+        $walk->notes = $walk->firstNotes($view->children);
+        $walk->walk($view->children, []);
         for ($i = 0; isset($walk->queue[$i]); $i++) {
-            $walk->walk($walk->queue[$i]->children, []);
+            [$note, $scope] = $walk->queue[$i];
+            $walk->walk($note->children, $scope);
         }
 
         return $walk->used;
@@ -133,7 +130,7 @@ final class SnippetFootnotes
 
                 continue;
             }
-            if ($node instanceof SnippetDefinition) {
+            if ($node instanceof SnippetDefinition || $node instanceof Footnote) {
                 continue;
             }
             if ($node instanceof IncludeNode && $node->children !== null) {
@@ -210,25 +207,30 @@ final class SnippetFootnotes
         for ($i = count($scope) - 1; $i >= 0; $i--) {
             $definition = $this->includeNotes($scope[$i])[$key] ?? null;
             if ($definition !== null) {
-                $this->use($definition, (string)$scope[$i]->file);
+                $this->use($definition, (string)$scope[$i]->file, array_slice($scope, 0, $i + 1));
 
                 return;
             }
         }
         $definition = $this->notes[$key] ?? null;
-        if ($definition === null) {
-            return;
-        }
-        $this->use($definition, '');
-        $id = spl_object_id($definition);
-        if (!isset($this->queued[$id])) {
-            $this->queued[$id] = true;
-            $this->queue[] = $definition;
+        if ($definition !== null) {
+            $this->use($definition, '', []);
         }
     }
 
-    private function use(Footnote $definition, string $file): void
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Footnote $definition
+     * @param string $file
+     * @param list<\MarkupCarve\Carve\Ast\Node\IncludeNode> $scope The expanded includes around the definition.
+     */
+    private function use(Footnote $definition, string $file, array $scope): void
     {
+        $id = spl_object_id($definition);
+        if (isset($this->queued[$id])) {
+            return;
+        }
+        $this->queued[$id] = true;
+        $this->queue[] = [$definition, $scope];
         $start = $definition->pos?->startOffset;
         if ($start !== null && $start >= 0) {
             $this->used[$file . "\0" . $start] = true;
@@ -241,15 +243,24 @@ final class SnippetFootnotes
     private function includeNotes(IncludeNode $include): array
     {
         $id = spl_object_id($include);
-        if (!isset($this->includeNotes[$id])) {
-            $this->includeNotes[$id] = [];
-            foreach ($include->children ?? [] as $child) {
-                if ($child instanceof Footnote) {
-                    $this->includeNotes[$id][$child->key] ??= $child;
-                }
+
+        return $this->includeNotes[$id] ??= $this->firstNotes($include->children ?? []);
+    }
+
+    /**
+     * @param array<object> $children
+     *
+     * @return array<string, \MarkupCarve\Carve\Ast\Node\Footnote>
+     */
+    private function firstNotes(array $children): array
+    {
+        $notes = [];
+        foreach ($children as $child) {
+            if ($child instanceof Footnote) {
+                $notes[$child->key] ??= $child;
             }
         }
 
-        return $this->includeNotes[$id];
+        return $notes;
     }
 }
