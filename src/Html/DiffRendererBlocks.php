@@ -54,10 +54,11 @@ trait DiffRendererBlocks
         [$a, $b] = [$whole->shown($a), $whole->shown($b)];
         [$left, $right] = [$whole->captionText($a), $whole->captionText($b)];
         $isSame = fn (string $was): bool => DiffTable::sameCaption($this->markup->inert($was), $this->markup->inert($html), $table);
+        if (self::equal($a, $b) && ($isSame($before) || $isSame($this->fragment($old, false, true)))) {
+            return $html;
+        }
         if ($left !== null && $right !== null) {
             $content = $this->inlineSteps($left, $right);
-        } elseif (self::equal($a, $b) && ($isSame($before) || $isSame($this->fragment($old, false, true)))) {
-            return $html;
         } else {
             [$from, $to] = DiffTable::captionIn($before, $table) ?? [0, 0];
             $content = $this->markup->mark('old', substr($before, $from, $to - $from))
@@ -414,12 +415,16 @@ trait DiffRendererBlocks
      */
     private function tableDiff(array $old, array $next, string $before, string $after): string
     {
+        $liveHtml = $this->fragment($old, false, true);
         $left = $this->tableHtml($old, $before);
         $right = $this->tableHtml($next, $after);
         if ($left === null || $right === null) {
-            return $this->markup->inert($before) === $this->markup->inert($after) ? $after : $this->markup->replaced($before, $after);
+            $html = $this->markup->inert($after);
+
+            return $this->markup->inert($before) === $html || $this->markup->inert($liveHtml) === $html
+                ? $after : $this->markup->replaced($before, $after);
         }
-        $live = $this->tableHtml($old, $this->fragment($old, false, true));
+        $live = $this->tableHtml($old, $liveHtml);
         $groups = '';
         $oi = 0;
         $ni = 0;
@@ -617,7 +622,10 @@ trait DiffRendererBlocks
         $newText = (new DiffWholeItem($this->markup))->cellText($step['next']);
 
         if ($oldText !== null && $newText !== null) {
-            return $this->markup->withCellText($right, $this->inlineSteps($oldText, $newText));
+            $text = $this->inlineSteps($oldText, $newText);
+            $isParagraph = ($step['next']['children'][0]['type'] ?? null) === NodeType::Paragraph->value;
+
+            return $isParagraph ? $this->markup->withParagraphText($right, $text) : $this->markup->withInside($right, $text);
         }
         [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
         $shown = (new DiffWholeItem($this->markup))->shown(...);

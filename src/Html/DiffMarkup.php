@@ -116,9 +116,9 @@ final readonly class DiffMarkup
     }
 
     /**
-     * The text of a cell. C2-H-200: a paragraph of a supplied tree keeps its own element in it.
+     * The text of a cell that holds a paragraph. C2-H-200: in a supplied tree it keeps its own element.
      */
-    public function withCellText(string $html, string $text): string
+    public function withParagraphText(string $html, string $text): string
     {
         $content = $this->inside($html);
 

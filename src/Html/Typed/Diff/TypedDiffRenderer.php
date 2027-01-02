@@ -776,14 +776,13 @@ final class TypedDiffRenderer
         [$start, $end] = $found;
         $table = $next instanceof Table;
         $isSame = fn (string $was): bool => DiffTable::sameCaption($this->markup->inert($was), $this->markup->inert($html), $table);
-        $visible = fn (Node $block): bool => !$block instanceof BlockContent || $this->nextHtml->visible($block);
-        $a = array_values(array_filter($this->children($a) ?? [], $visible));
-        $b = array_values(array_filter($this->children($b) ?? [], $visible));
+        [$a, $b] = [$this->captionBlocks($a), $this->captionBlocks($b)];
+        if ($this->sameNodes($a, $b) && ($isSame($before) || $isSame($this->fragment($old, false, true)))) {
+            return $html;
+        }
         [$left, $right] = [$this->captionInlines($a), $this->captionInlines($b)];
         if ($left !== null && $right !== null) {
             $content = $this->inlineSteps($left, $right);
-        } elseif ($this->sameNodes($a, $b) && ($isSame($before) || $isSame($this->fragment($old, false, true)))) {
-            return $html;
         } else {
             [$from, $to] = DiffTable::captionIn($before, $old instanceof Table) ?? [0, 0];
             $content = $this->markup->mark(DiffStepKind::Old, substr($before, $from, $to - $from))
@@ -796,6 +795,23 @@ final class TypedDiffRenderer
     private function captionOf(Node $node): ?Caption
     {
         return $node instanceof Paragraph || $node instanceof BlockQuote || $node instanceof Table ? $node->caption : null;
+    }
+
+    /**
+     * The written blocks of a caption. An expanded include is one block here, as the render lays it out.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function captionBlocks(Caption $caption): array
+    {
+        $blocks = [];
+        foreach ($caption->children as $block) {
+            if ($block instanceof Node && $this->nextHtml->visible($block)) {
+                $blocks[] = $block;
+            }
+        }
+
+        return $blocks;
     }
 
     /**

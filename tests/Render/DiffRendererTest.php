@@ -357,6 +357,21 @@ final class DiffRendererTest extends TestCase
             $this->treeDiff([$paragraph('b')], null, [$paragraph('c')], null, $transform),
         );
         $raw = ['type' => 'raw_block', 'format' => 'html', 'value' => '<span title="</td><td>">a</span>'];
+        $text = ['type' => 'text', 'value' => 'b'];
+        $hidden = static fn (string $value): array => [
+
+            'type' => 'paragraph',
+            'children' => [
+                $text,
+                ['type' => 'comment', 'form' => 'braced', 'value' => $value],
+            ],
+        ];
+        self::assertStringNotContainsString(
+            'carve-diff',
+            $this->treeDiff([$raw, 'x'], [$hidden('x')], [$raw, 'x'], [$hidden('y')], $transform),
+        );
+        $include = ['type' => 'include', 'path' => 'f', 'file' => 'f', 'children' => [$paragraph('in')]];
+        self::assertStringContainsString('<p id="p">in</p>', $this->treeDiff(['a'], [$include], ['b'], [$include], $transform));
         $html = $this->treeDiff([$raw, 'x'], null, [$raw, 'y'], null, $transform);
         self::assertStringContainsString($raw['value'], $html);
         self::assertSame(2, substr_count($html, '<table>'));

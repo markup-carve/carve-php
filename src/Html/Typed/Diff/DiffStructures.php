@@ -110,12 +110,16 @@ final readonly class DiffStructures
 
     public function table(Table $old, Table $next, string $before, string $after): string
     {
+        $liveHtml = $this->diff->fragment($old, false, true);
         $left = $this->tableHtml($old, $before);
         $right = $this->tableHtml($next, $after);
         if ($left === null || $right === null) {
-            return $this->markup->inert($before) === $this->markup->inert($after) ? $after : $this->markup->replaced($before, $after);
+            $html = $this->markup->inert($after);
+
+            return $this->markup->inert($before) === $html || $this->markup->inert($liveHtml) === $html
+                ? $after : $this->markup->replaced($before, $after);
         }
-        $live = $this->tableHtml($old, $this->diff->fragment($old, false, true));
+        $live = $this->tableHtml($old, $liveHtml);
         $groups = '';
         $oi = 0;
         $ni = 0;
@@ -540,7 +544,10 @@ final readonly class DiffStructures
         [$oldCell, $newCell] = [$this->diff->node($step->old), $this->diff->node($step->next)];
         [$oldText, $newText] = [$this->cellText($oldCell), $this->cellText($newCell)];
         if ($oldText !== null && $newText !== null) {
-            return $this->markup->withCellText($right, $this->diff->inlineSteps($oldText, $newText));
+            $text = $this->diff->inlineSteps($oldText, $newText);
+            $isParagraph = ($this->diff->children($newCell)[0] ?? null) instanceof Paragraph;
+
+            return $isParagraph ? $this->markup->withParagraphText($right, $text) : $this->markup->withInside($right, $text);
         }
         [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
 
