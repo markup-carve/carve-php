@@ -111,24 +111,13 @@ final class TypedMarkdownSlugs
      * The GFM slug of each heading with an id, with GFM's numbering of repeats in the order of a GFM page: the notes
      * stand behind the body, by their first reference (C2-H-087). An id used twice belongs to the first heading of the
      * source (C2-H-024).
-     *
-     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
-     * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownScan $scan
-     * @param \MarkupCarve\Carve\Export\Typed\TypedNoteLabels|null $labels
-     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles
-     * @param array<int, true> $replaced The object ids of the extensions whose fallback an exporter does not write.
      */
-    public function collect(
-        Document $doc,
-        TypedMarkdownScan $scan,
-        ?TypedNoteLabels $labels,
-        ?TypedCopyFiles $copyFiles,
-        array $replaced,
-    ): void {
+    public function collect(Document $doc, TypedMarkdownScan $scan, ?TypedNoteLabels $labels, ?TypedCopyFiles $copyFiles): void
+    {
         $this->used = $labels->referenced ?? [];
         if ($scan->headingInNote) {
             // GFM numbers by the order on the page, which is not the order of the labels (C2-H-087).
-            $this->used = $this->pageOrder($doc, $copyFiles, $replaced);
+            $this->used = $this->pageOrder($doc, $copyFiles);
             $this->owning = ($labels ?? new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles))->referenced;
         }
         $this->headings($doc->children, 0);
@@ -148,24 +137,29 @@ final class TypedMarkdownSlugs
     }
 
     /**
-     * Whether the notes stand in another order on the page, now that the exporters have run.
-     */
-    public function isStale(Document $doc, ?TypedCopyFiles $copyFiles): bool
-    {
-        return $this->owning !== [] && $this->exporters->replaced !== []
-            && $this->used !== $this->pageOrder($doc, $copyFiles, $this->exporters->replaced);
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
-     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles
-     * @param array<int, true> $replaced
+     * The notes in the order of the page, or in source order where that depends on what an exporter writes.
      *
      * @return array<int, true>
      */
-    private function pageOrder(Document $doc, ?TypedCopyFiles $copyFiles, array $replaced): array
+    private function pageOrder(Document $doc, ?TypedCopyFiles $copyFiles): array
     {
-        return (new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, pageOrder: $replaced))->referenced;
+        $labels = new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, pageOrder: true);
+        if (!$this->exporters->any()) {
+            return $labels->referenced;
+        }
+        $sure = new TypedNoteLabels($doc, $this->nodes, $this->listTables, $copyFiles, pageOrder: true, without: $this->exporters);
+        if ($sure->referenced === $labels->referenced) {
+            return $labels->referenced;
+        }
+        $order = [];
+        foreach ($labels->definitions as $note) {
+            $id = spl_object_id($note);
+            if (isset($labels->referenced[$id])) {
+                $order[$id] = true;
+            }
+        }
+
+        return $order;
     }
 
     /**

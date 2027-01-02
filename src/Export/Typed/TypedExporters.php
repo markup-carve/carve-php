@@ -33,13 +33,6 @@ final class TypedExporters
     private WeakMap $kept;
 
     /**
-     * The nodes whose exporter wrote its output without the fallback, by object id.
-     *
-     * @var array<int, true>
-     */
-    public array $replaced = [];
-
-    /**
      * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Export\ExportTarget $target
      */
@@ -69,9 +62,6 @@ final class TypedExporters
         });
         $output = $this->definitions[$node->name]->exporters[$this->target->value]->export($node, $host);
         $this->kept[$node] = $output === $written;
-        if ($written === null) {
-            $this->replaced[spl_object_id($node)] = true;
-        }
 
         return $output;
     }
@@ -96,6 +86,20 @@ final class TypedExporters
             fn (string $key): bool => isset($this->definitions[strstr($key, "\0", true)]->exporters[$this->target->value]),
             ARRAY_FILTER_USE_KEY,
         );
+    }
+
+    /**
+     * Whether any extension has an exporter for the target.
+     */
+    public function any(): bool
+    {
+        foreach ($this->definitions as $definition) {
+            if (isset($definition->exporters[$this->target->value])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function has(BlockExtension|InlineExtension $node): bool

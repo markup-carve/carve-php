@@ -253,31 +253,37 @@ final class ListTableReferences8836Test extends TestCase
     }
 
     /**
-     * @return array<string, array{\Closure, string, string}>
+     * @return array<string, array{\Closure}>
      */
     public static function exporters(): array
     {
         return [
-            'fallback' => [static fn (Node $node, ExportHost $host): string => $host->fallback(), '[H](#h-1) [H](#h)', '[Beta](#beta)'],
-            'wrapped' => [
-                static fn (Node $node, ExportHost $host): string => '<i>' . $host->fallback() . '</i>',
-                '[H](#h-1) [H](#h)',
-                '[Beta](#beta)',
-            ],
-            'replaced' => [static fn (): string => 'custom', '[H](#h) H', 'Beta'],
+            'fallback' => [static fn (Node $node, ExportHost $host): string => $host->fallback()],
+            'wrapped' => [static fn (Node $node, ExportHost $host): string => '<i>' . $host->fallback() . '</i>'],
+            'replaced' => [static fn (): string => 'custom'],
         ];
     }
 
+    /**
+     * What an exporter writes is unknown before it runs, and it runs once.
+     */
     #[DataProvider('exporters')]
-    public function testANoteCountsWhereAnExporterWritesTheFallback(Closure $exporter, string $same, string $unique): void
+    public function testNotesThatAnExporterMayWriteKeepTheSourceOrder(Closure $exporter): void
     {
-        $extension = (new ExtensionDefinition('x.y', '1'))->withExporter(ExportTarget::Markdown, $exporter);
+        $runs = 0;
+        $counted = static function (Node $node, ExportHost $host) use ($exporter, &$runs): string {
+            $runs++;
+
+            return $exporter($node, $host);
+        };
+        $options = new Options(extensions: [(new ExtensionDefinition('x.y', '1'))->withExporter(ExportTarget::Markdown, $counted)]);
         $sources = [
-            "x[^a]\n\n</#a> </#b>\n\n[^a]: {#a}\n  = H\n\n[^b]: {#b}\n  = H\n" => $same,
-            "x[^a]\n\n</#a> </#b>\n\n[^b]: {#b}\n  = H\n\n[^a]: {#a}\n  = H\n" => $same,
-            "x\n\n</#b>\n\n[^b]: {#b}\n  = Beta\n" => $unique,
+            "x[^a]\n\n</#a> </#b>\n\n[^a]: {#a}\n  = H\n\n[^b]: {#b}\n  = H\n" => '[H](#h) [H](#h-1)',
+            "x[^a]\n\n</#a> </#b>\n\n[^b]: {#b}\n  = H\n\n[^a]: {#a}\n  = H\n" => '[H](#h-1) [H](#h)',
+            "x\n\n</#b>\n\n[^b]: {#b}\n  = Beta\n" => '[Beta](#beta)',
         ];
         $reference = ['type' => 'footnote_ref', 'key' => 'b', 'namespace' => 'footnote'];
+        $paragraph = static fn (array $inline): array => ['type' => 'paragraph', 'children' => [$inline]];
         $extended = static fn (string $type, array $fallback): array => [
             'type' => $type,
             'name' => 'x.y',
@@ -285,19 +291,19 @@ final class ListTableReferences8836Test extends TestCase
             'children' => [],
             'fallback' => $fallback,
         ];
-        $paragraph = static fn (array $inline): array => ['type' => 'paragraph', 'children' => [$inline]];
+        $blocks = [
+            $extended('block_extension', [$paragraph($reference)]),
+            $paragraph($extended('inline_extension', [$reference])),
+        ];
         foreach ($sources as $source => $links) {
-            $blocks = [
-                $extended('block_extension', [$paragraph($reference)]),
-                $paragraph($extended('inline_extension', [$reference])),
-            ];
             foreach ($blocks as $block) {
                 $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
                 $tree['extensions'] = [['name' => 'x.y', 'version' => '1', 'required' => false, 'slots' => []]];
                 array_unshift($tree['children'], $block);
-                $options = new Options(extensions: [$extension]);
+                $runs = 0;
                 $markdown = Carve::writeTo('markdown', Carve::decodeTree((string)json_encode($tree)), $options);
                 self::assertStringContainsString("\n\n$links\n\n", $markdown, $block['type'] . ': ' . $source);
+                self::assertSame(1, $runs);
             }
         }
     }
