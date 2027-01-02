@@ -179,6 +179,23 @@ final class SectionDuplicates8736Test extends TestCase
         self::assertSame($lines, $found);
     }
 
+    /**
+     * C2-N-087: the first selected visit keeps the finding, also where only a later one holds both definitions.
+     */
+    public function testARepeatedDefinitionNamesTheFirstIncludeThatHoldsIt(): void
+    {
+        $text = "[^m]: y\n\n= B\n\npara[^m]\n\n[^m]: z\n";
+        $includes = new Includes(static fn (): IncludeResponse => new IncludeResponse($text, 'f.crv'));
+        $found = [];
+        foreach (Carve::lint("{{ f.crv #B }}\n\n{{ f.crv }}\n", new Options(includes: $includes)) as $entry) {
+            if ($entry->code->value === 'duplicate-footnote-definition') {
+                $found[] = [$this->line($text, $entry), $entry->includedBy[0]->range->startOffset ?? null];
+            }
+        }
+
+        self::assertSame([[7, 0]], $found);
+    }
+
     public function testTheSectionOfAnotherFileWithTheSameTextDoesNotCount(): void
     {
         $text = "= T\n\npara\n\n= Bad\n\n```js\ncode";
