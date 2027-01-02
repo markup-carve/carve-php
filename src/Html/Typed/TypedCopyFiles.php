@@ -68,8 +68,16 @@ final class TypedCopyFiles
     {
         $file = $this->files[$node] ?? null;
 
+        return $file instanceof IncludeNode ? $this->placed($file) : $file;
+    }
+
+    /**
+     * The include node of the view for an authored one.
+     */
+    public function placed(IncludeNode $file): IncludeNode
+    {
         // The expansion rebuilds an include, and the resolution may rebuild it again.
-        while ($file instanceof IncludeNode && isset($this->placed[$file])) {
+        while (isset($this->placed[$file])) {
             $file = $this->placed[$file];
         }
 

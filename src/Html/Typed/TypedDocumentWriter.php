@@ -39,7 +39,7 @@ final class TypedDocumentWriter
         $snippets = $this->snippetTemplates($doc);
         $out = [];
         $open = [];
-        foreach ($this->r->expanded($doc->children) as $child) {
+        foreach ($this->flow($doc) as $child) {
             if ($snippets?->take($child, count($open), $out, $templates) === true) {
                 continue;
             }
@@ -80,6 +80,19 @@ final class TypedDocumentWriter
         $this->log->releaseAll();
 
         return implode("\n", $out);
+    }
+
+    /**
+     * C2-H-187: a template is read only in the flow of the document, so the snippet definitions of an include in a
+     * container follow the outermost block, where `flatten` writes them too (C2-T-047).
+     *
+     * @return iterable<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private function flow(Document $doc): iterable
+    {
+        $blocks = $this->r->expanded($doc->children);
+
+        return $this->r->o->roundtrip && !$this->r->isFragment ? (new IncludedSnippets($doc, $this->r))->behind($blocks) : $blocks;
     }
 
     /**

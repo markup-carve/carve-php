@@ -555,20 +555,22 @@ final class Resolver
         if ($node->kind !== NodeType::Footnote || $node->start < 0) {
             return [-1, -1];
         }
+        // C2-B-085: the marker stands behind the attribute lines of the definition.
+        $start = max($node->start, $node->ownStart);
         $source = $file === null ? $this->source : ($this->doc->includeSources[$file] ?? null);
         if (!is_string($source)) {
             return [-1, -1];
         }
-        $lineEnd = strpos($source, "\n", $node->start);
+        $lineEnd = strpos($source, "\n", $start);
         $limit = $lineEnd === false ? strlen($source) : $lineEnd;
-        for ($at = $node->start + 2; $at + 1 < $limit; $at++) {
+        for ($at = $start + 2; $at + 1 < $limit; $at++) {
             if ($source[$at] === '\\') {
                 $at++;
 
                 continue;
             }
             if ($source[$at] === ']' && $source[$at + 1] === ':') {
-                return [$node->start, $at + 2];
+                return [$start, $at + 2];
             }
         }
 

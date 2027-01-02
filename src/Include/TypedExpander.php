@@ -256,7 +256,7 @@ final class TypedExpander
 
     /**
      * C2-N-025 to C2-N-028: the blocks of the named section of the whole file, then every definition of the file
-     * outside them. The file's findings count whether or not the section holds their blocks.
+     * outside them.
      */
     private function section(
         TypedExpansion $expansion,
@@ -280,8 +280,8 @@ final class TypedExpander
             return false;
         }
         $selected = $this->sectionBlocks($document->open->children ?? [], $path, $heading);
-        $this->findings->adoptSection($document->findings, $whole->findings, $this->within($selected));
         $children = [...$selected, ...$this->sectionDefinitions($document->open->children ?? [], $selected)];
+        $this->findings->adoptSection($document->findings, $this->within($children));
         foreach ($children as $child) {
             if ($child instanceof TypedFrameBuilder) {
                 $child->leaves = $document->leaves();
@@ -296,16 +296,16 @@ final class TypedExpander
     }
 
     /**
-     * Whether a frame's block is one of the selected blocks or inside one.
+     * Whether a frame's block is one of the blocks or inside one.
      *
-     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $selected
+     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $blocks
      *
      * @return \Closure(\MarkupCarve\Carve\Block\Frame): bool
      */
-    private function within(array $selected): Closure
+    private function within(array $blocks): Closure
     {
         $held = [];
-        $stack = $selected;
+        $stack = $blocks;
         while ($stack !== []) {
             $item = array_pop($stack);
             $held[spl_object_id($item)] = true;

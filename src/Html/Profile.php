@@ -556,7 +556,7 @@ final class Profile
             isset(self::HOLDS_BLOCKS[$node->type]) => $this->blockList($node->children ?? []),
             default => [Escape::text($this->plainOf($node))],
         };
-        $caption = $node->type === 'definition_list' ? null : $node->caption();
+        $caption = $node->degradedCaption();
 
         return $caption instanceof Node ? array_merge($out, $this->captionList($caption)) : $out;
     }
@@ -748,7 +748,7 @@ final class Profile
                 $parts[] = $text;
             }
             // C2-H-165: a caption follows the text of its block.
-            $caption = $block->type === 'definition_list' ? null : $block->caption();
+            $caption = $block->degradedCaption();
             foreach ($caption instanceof Node ? $caption->children ?? [] : [] as $para) {
                 $text = $this->blockInlineText($para->children ?? []);
                 if ($text !== '') {

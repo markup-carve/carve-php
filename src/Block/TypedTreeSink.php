@@ -316,7 +316,7 @@ final class TypedTreeSink implements Sink
         if ($frame->kind === Frame::LINE_BLOCK) {
             foreach ([...$frame->hiddenComments, $frame->lineComment] as $comment) {
                 if ($comment !== null && !$comment->closed) {
-                    $this->findings->note($comment, DiagnosticCode::UnclosedCommentFence);
+                    $this->findings->note($comment, DiagnosticCode::UnclosedCommentFence, host: $frame);
                 }
             }
         }

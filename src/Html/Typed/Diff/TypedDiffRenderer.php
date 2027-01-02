@@ -38,6 +38,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\OpaqueHtml;
+use MarkupCarve\Carve\Html\Typed\IncludedSnippets;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Html\Typed\TypedNotes;
 use MarkupCarve\Carve\Html\Typed\TypedRenderLosses;
@@ -136,7 +137,8 @@ final class TypedDiffRenderer
             }
             $this->oldTitleIds();
             $this->notes = $this->diffNotes();
-            $this->runs = new DefinitionRuns($this->next);
+            $snippets = $this->nextHtml->o->roundtrip ? new IncludedSnippets($this->next, $this->nextHtml) : null;
+            $this->runs = new DefinitionRuns($this->next, $snippets, $this->keys);
             $html = $this->documentSteps($this->old->children, $this->next->children);
             $notes = $this->notes->behind();
             if ($notes !== '') {
@@ -526,6 +528,7 @@ final class TypedDiffRenderer
     private function documentSteps(array $a, array $b): string
     {
         $steps = $this->nodes->align($this->nodeList($a), $this->nodeList($b));
+        $steps = $this->runs === null ? $steps : iterator_to_array($this->runs->steps($steps), false);
         if (!$this->nextHtml->o->sections) {
             return implode("\n", array_filter(array_map($this->documentStep(...), $steps), static fn (string $x): bool => $x !== ''));
         }

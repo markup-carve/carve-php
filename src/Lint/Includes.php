@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Lint;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Block\LayoutEntries;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -27,9 +28,21 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
  * its file, a range in that file and a tree path through the includes that reached it.
  *
  * @internal
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 final class Includes
 {
+    /**
+     * @var array<string, true>
+     */
+    private const PARSE_OPTIONS = ['extensions' => true, 'headingIds' => true];
+
+    /**
+     * @var list<string>
+     */
+    private const DEFINITIONS = ['link_reference_definition', 'footnote', 'abbreviation_def', 'citation_definition', 'snippet_definition'];
+
     /**
      * @var array<string, string> The text the resolver returned for each id.
      */
@@ -46,8 +59,13 @@ final class Includes
     private array $out = [];
 
     /**
-     * @var list<array{0: string, 1: string, 2: array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null}}>
-     *   The children path, the file text and the linted part of each expanded Carve include.
+     * The file text, the linted part and the position in the document of each expanded Carve include, by its sites.
+     *
+     * @var array<string, array{
+     *     string,
+     *     array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null},
+     *     int,
+     * }>
      */
     private array $parts = [];
 
@@ -120,7 +138,7 @@ final class Includes
 
             return $answer;
         };
-        $engineOptions = ['includes' => $config] + array_intersect_key($this->options, ['extensions' => true, 'headingIds' => true]);
+        $engineOptions = ['includes' => $config] + array_intersect_key($this->options, self::PARSE_OPTIONS);
         $opts = Options::from($engineOptions, ['parse', 'resolve']);
         $parse = new TypedParse($opts);
 
@@ -327,24 +345,38 @@ final class Includes
         if ($text === null) {
             return;
         }
-        $options = is_array($node['options'] ?? null) ? $node['options'] : [];
+        $options = self::encoded($node['options'] ?? null);
         if (isset($options['code'])) {
-            foreach (self::kids($node) as $i => $child) {
-                foreach (Linter::lintPayload($text, TypedTree::fromEncoded($child), '/children/' . $i, $this->options) as $entry) {
-                    $this->keep($node, $text, [$text, 0, null, null], $entry, $path, $chain);
-                }
-            }
+            $this->codeInclude($node, $text, $path, $chain);
 
             return;
         }
-        $part = $this->part($node, $options, $text);
-        $this->parts[] = [$path . '/children/', $text, $part];
-        $entries = Linter::lintSource($part[0], $this->options, $parse);
+        $part = $this->part($options, $text);
+        [$part, $parsed] = $this->placed($node, $path, $part);
+        $this->parts[$this->chainKey($chain)] ??= [$text, $part, count($this->parts)];
+        $entries = Linter::lintSource($part[0], $this->options, $parse, $parsed);
         if (isset($node['section'])) {
             array_push($entries, ...$this->duplicates($parse->diagnostics ?? []));
         }
+        $fallback = $entries === [] ? null : $this->fallbackPaths($node, $path, $parsed, $part[1]);
+        unset($parsed);
         foreach ($entries as $entry) {
-            $this->keep($node, $text, $part, $entry, $path, $chain);
+            $this->keep($node, $text, $part, $entry, $path, $chain, $fallback);
+        }
+    }
+
+    /**
+     * @param array<string, DecodedValue> $node
+     * @param string $text
+     * @param string $path
+     * @param array<\MarkupCarve\Carve\Diagnostics\IncludeSite> $chain
+     */
+    private function codeInclude(array $node, string $text, string $path, array $chain): void
+    {
+        foreach (self::kids($node) as $i => $child) {
+            foreach (Linter::lintPayload($text, TypedTree::fromEncoded($child), '/children/' . $i, $this->options) as $entry) {
+                $this->keep($node, $text, [$text, 0, null, null], $entry, $path, $chain);
+            }
         }
     }
 
@@ -365,7 +397,9 @@ final class Includes
     }
 
     /**
-     * A repeated definition that the expanded parse and the parse of its file both report is one finding.
+     * C2-N-087: a repeated definition that the expanded parse and the parse of its file both report is one finding, at
+     * the first include that holds it. At one include the entry of the expanded parse has the closer path, if
+     * it has one.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      *
@@ -373,18 +407,39 @@ final class Includes
      */
     private function once(array $entries): array
     {
-        $seen = [];
-
-        return array_values(array_filter($entries, static function (Diagnostic $entry) use (&$seen): bool {
+        $out = [];
+        $kept = [];
+        foreach ($entries as $entry) {
             if ($entry->file === null || $entry->range === null || !str_starts_with($entry->code->value, 'duplicate-')) {
-                return true;
+                $out[] = $entry;
+
+                continue;
             }
             $key = $entry->file . "\0" . $entry->range->startOffset . "\0" . $entry->code->value;
-            $first = !isset($seen[$key]);
-            $seen[$key] = true;
+            $visit = $this->parts[$this->chainKey($entry->includedBy ?? [])][2] ?? PHP_INT_MAX;
+            if (!isset($kept[$key])) {
+                $kept[$key] = [count($out), $visit];
+                $out[] = $entry;
+            } elseif ($visit < $kept[$key][1] || ($visit === $kept[$key][1] && $out[$kept[$key][0]]->path === null)) {
+                $out[$kept[$key][0]] = $entry;
+                $kept[$key][1] = $visit;
+            }
+        }
 
-            return $first;
-        }));
+        return array_values($out);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\IncludeSite> $chain
+     */
+    private function chainKey(array $chain): string
+    {
+        $key = '';
+        foreach ($chain as $site) {
+            $key .= $site->file . "\0" . ($site->range->startOffset ?? -1) . "\0";
+        }
+
+        return $key;
     }
 
     /**
@@ -414,25 +469,28 @@ final class Includes
     }
 
     /**
-     * Whether an entry of the expanded parse stands in the linted part of the deepest include whose children hold it; a
-     * line or region selection appends definitions of its file that it did not select (C2-N-020).
+     * Whether an entry of the expanded parse stands in the linted part of the include that reached it; a selection
+     * appends definitions of its file that it did not select (C2-N-020, C2-N-031). What the expansion itself reports
+     * counts there too (C2-N-048). The path of an entry below an extension differs from the one of the walk, its include
+     * sites do not.
      */
     private function inLintedPart(Diagnostic $entry): bool
     {
-        if ($entry->file === null || $entry->range === null) {
+        if ($entry->file === null || $entry->range === null || str_starts_with($entry->code->value, 'include-')) {
             return true;
         }
-        $deepest = null;
-        foreach ($this->parts as $at) {
-            if (str_starts_with((string)$entry->path, $at[0]) && ($deepest === null || strlen($at[0]) > strlen($deepest[0]))) {
-                $deepest = $at;
-            }
-        }
-        if ($deepest === null) {
-            return true;
-        }
-        [, $text, $part] = $deepest;
-        $start = $entry->range->startOffset;
+        $at = $this->parts[$this->chainKey($entry->includedBy ?? [])] ?? null;
+
+        return $at === null || $this->inPart($entry->range->startOffset, $at[0], $at[1]);
+    }
+
+    /**
+     * @param int $start
+     * @param string $text
+     * @param array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null} $part
+     */
+    private function inPart(int $start, string $text, array $part): bool
+    {
         if ($part[2] !== null) {
             $line = substr_count($text, "\n", 0, min($start, strlen($text))) + 1;
 
@@ -443,20 +501,16 @@ final class Includes
     }
 
     /**
-     * The part of the file that is linted, the bytes before it, and for a section the lines whose findings are kept
-     * and the paths of its blocks.
+     * The part of the file that is linted and the bytes before it; `placed()` adds the lines whose findings are kept
+     * and the paths of the blocks of a section.
      *
-     * @param array<string, mixed> $node
      * @param array<string, mixed> $options
      * @param string $text
      *
      * @return array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null}
      */
-    private function part(array $node, array $options, string $text): array
+    private function part(array $options, string $text): array
     {
-        if (isset($node['section'])) {
-            return [$text, 0, self::sectionLines($node), $this->sectionPaths($node, $text)];
-        }
         if (!isset($options['lines']) && !isset($options['region'])) {
             return [$text, 0, null, null];
         }
@@ -466,86 +520,137 @@ final class Includes
     }
 
     /**
-     * C2-N-086: for a section, the lines from the first selected block through the last one.
+     * C2-N-086, C2-N-087: for a section, the lines from the first selected block through the last one, and the path
+     * under the include of each selected block, by its path in the file. A selected block keeps its place in the file,
+     * so its path in the file's own tree is found by that place.
      *
      * @param array<string, mixed> $node
+     * @param array<string, DecodedValue> $tree The tree of the file.
      *
-     * @return array{0: int, 1: int}|null
+     * @return array{array{0: int, 1: int}|null, array<string, string>}
      */
-    private static function sectionLines(array $node): ?array
+    private function section(array $node, array $tree): array
     {
+        $places = [];
+        $ends = [];
+        self::places($tree, '', $places, $ends);
+        $paths = [];
         $first = null;
+        $end = 0;
         $last = null;
-        foreach (self::kids($node) as $child) {
+        $heading = false;
+        foreach (self::kids($node) as $i => $child) {
+            $key = self::placeKey($child) ?? '';
+            $path = $places[$key] ?? null;
+            if ($path !== null) {
+                $paths[$path] = '/children/' . $i;
+            }
             $pos = self::pos($child);
-            $type = $child['type'] ?? '';
-            $definition = in_array(
-                $type,
-                ['link_reference_definition', 'footnote', 'abbreviation_def', 'citation_definition', 'snippet_definition'],
-                true,
-            );
-            if ($pos === null || $definition) {
+            if ($pos === null || in_array($child['type'] ?? '', self::DEFINITIONS, true)) {
                 continue;
             }
+            $heading = $first === null ? ($child['type'] ?? '') === 'heading' : $heading;
             $first ??= $pos['startLine'] - 1;
-            $last = $pos['endLine'];
+            $end = $pos['endLine'];
+            $last = $path ?? $places['claimed' . strstr($key, "\0")] ?? null;
+        }
+        if ($heading && $last !== null) {
+            $end = self::behind($last, $ends) ?? $end;
         }
 
-        return $first === null ? null : [$first, $last];
+        return [$first === null ? null : [$first, $end], $paths];
     }
 
     /**
-     * C2-N-087: a selected block keeps its place in the file, so its path in the file's own tree is found by that place.
+     * The part with the lines and paths of a section, and the parse where a path or a section needs its tree.
      *
-     * @param array<string, mixed> $node
-     * @param string $text
+     * @param array<string, DecodedValue> $node
+     * @param string $path
+     * @param array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null} $part
      *
-     * @return array<string, string> The path under the include of each selected block, by its path in the file.
+     * @return array{
+     *     array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null},
+     *     \MarkupCarve\Carve\Block\LayoutEntries|null,
+     * }
      */
-    private function sectionPaths(array $node, string $text): array
+    private function placed(array $node, string $path, array $part): array
     {
-        $tree = self::encoded(DeepJson::decode(
-            $this->json((new TypedParse(Options::from([], ['parse', 'resolve'])))->parse($text, true)->tree),
-            true,
-        ));
-        $places = [];
-        self::places($tree, '', $places);
-        $paths = [];
-        foreach (self::kids($node) as $i => $child) {
-            $key = self::placeKey($child);
-            if ($key !== null && isset($places[$key])) {
-                $paths[$places[$key]] = '/children/' . $i;
-            }
+        if (!isset($node['section']) && !str_contains($path, '/fallback/')) {
+            return [$part, null];
+        }
+        $parsed = Linter::typedParse($this->options)->withLayoutEntries($part[0]);
+        if (isset($node['section'])) {
+            [$part[2], $part[3]] = $this->section($node, self::encoded(DeepJson::decode($this->json($parsed->tree), true)));
         }
 
-        return $paths;
+        return [$part, $parsed];
+    }
+
+    /**
+     * Built behind the lint run, whose memory peak the two trees would raise.
+     *
+     * @param array<string, DecodedValue> $node
+     * @param string $path
+     * @param \MarkupCarve\Carve\Block\LayoutEntries|null $parsed
+     * @param int $shift
+     */
+    private function fallbackPaths(array $node, string $path, ?LayoutEntries $parsed, int $shift): ?FallbackPaths
+    {
+        return $parsed === null || !str_contains($path, '/fallback/')
+            ? null
+            : new FallbackPaths($node, self::encoded(DeepJson::decode($this->json($parsed->tree), true)), $shift);
+    }
+
+    /**
+     * C2-N-028: the last line of the definitions right behind a block, which its section holds too.
+     *
+     * @param string $path
+     * @param array<string, int> $ends
+     */
+    private static function behind(string $path, array $ends): ?int
+    {
+        $cut = (int)strrpos($path, '/') + 1;
+        $end = null;
+        for ($i = (int)substr($path, $cut) + 1; isset($ends[substr($path, 0, $cut) . $i]); $i++) {
+            $end = $ends[substr($path, 0, $cut) . $i];
+        }
+
+        return $end;
     }
 
     /**
      * @param array<string, mixed> $node
      * @param string $path
      * @param array<string, string> $places
+     * @param array<string, int> $ends The last line of each definition, by its path.
      *
      * @return void
      */
-    private static function places(array $node, string $path, array &$places): void
+    private static function places(array $node, string $path, array &$places, array &$ends): void
     {
+        if (in_array($node['type'] ?? '', self::DEFINITIONS, true)) {
+            $ends[$path] = self::pos($node)['endLine'] ?? 0;
+        }
         $key = self::placeKey($node);
         if ($key !== null && !isset($places[$key])) {
             $places[$key] = $path;
+            // The children of a claimed block are expanded without the extensions.
+            if (isset($node['fallback'])) {
+                $places['claimed' . strstr($key, "\0")] = $path;
+            }
         }
         foreach ($node as $slot => $value) {
             if ($slot === 'pos' || $slot === 'attrs' || !is_array($value)) {
                 continue;
             }
             if (is_string($value['type'] ?? null)) {
-                self::places(self::encoded($value), $path . '/' . $slot, $places);
+                self::places(self::encoded($value), $path . '/' . $slot, $places, $ends);
 
                 continue;
             }
             foreach ($value as $i => $child) {
                 if (is_int($i) && is_array($child) && is_string($child['type'] ?? null)) {
-                    self::places(self::encoded($child), $path . '/' . $slot . '/' . $i, $places);
+                    self::places(self::encoded($child), $path . '/' . $slot . '/' . $i, $places, $ends);
                 }
             }
         }
@@ -593,11 +698,19 @@ final class Includes
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
      * @param string $path
      * @param array<\MarkupCarve\Carve\Diagnostics\IncludeSite> $chain
+     * @param \MarkupCarve\Carve\Lint\FallbackPaths|null $fallback
      *
      * @return void
      */
-    private function keep(array $node, string $text, array $part, Diagnostic $entry, string $path, array $chain): void
-    {
+    private function keep(
+        array $node,
+        string $text,
+        array $part,
+        Diagnostic $entry,
+        string $path,
+        array $chain,
+        ?FallbackPaths $fallback = null,
+    ): void {
         $start = ($entry->range->startOffset ?? 0) + $part[1];
         $kept = $part[2];
         if ($kept !== null) {
@@ -618,11 +731,10 @@ final class Includes
         }
         $this->seen[$key] = true;
         // A finding of a section outside every selected block, such as one on the file as a whole, points at the include.
-        $inner = $part[3] === null ? (string)$entry->path : (self::pathUnder($part[3], (string)$entry->path) ?? '');
+        $own = (string)$entry->path;
+        $inner = $fallback?->under($own) ?? ($part[3] === null ? $own : (self::pathUnder($part[3], $own) ?? ''));
         $this->out[] = new Diagnostic(
-            new RecordCode(
-                $entry->code->value,
-            ),
+            new RecordCode($entry->code->value),
             $entry->severity,
             $entry->channel,
             $entry->message,

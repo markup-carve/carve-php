@@ -86,7 +86,7 @@ final class Shift
     }
 
     /**
-     * C2-N-048: the clamp is reported at the heading, in the file it stands in (C2-N-053).
+     * C2-N-048: the clamp is reported at the heading, in the file it stands in (C2-N-053), in document order (C2-N-087).
      *
      * @param array<\MarkupCarve\Carve\Node> $nodes
      * @param int $amount
@@ -95,7 +95,7 @@ final class Shift
      */
     private static function change(array $nodes, int $amount, Findings $findings, ?array $quotes): void
     {
-        $stack = $nodes;
+        $stack = array_reverse($nodes);
         while ($stack !== []) {
             $node = array_pop($stack);
             $level = $node->level();
@@ -108,7 +108,7 @@ final class Shift
                     $findings->add('include-heading-clamp', $node, $node->file, message: $text);
                 }
             }
-            foreach ($node->children ?? [] as $child) {
+            foreach (array_reverse($node->children ?? []) as $child) {
                 $stack[] = $child;
             }
         }

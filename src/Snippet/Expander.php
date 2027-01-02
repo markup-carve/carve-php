@@ -70,7 +70,7 @@ final class Expander
      *
      * @var array<string, true>
      */
-    private const HOLDS_NO_INCLUDE = [
+    public const HOLDS_NO_INCLUDE = [
         'paragraph' => true,
         'heading' => true,
         'code_block' => true,

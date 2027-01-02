@@ -34,10 +34,28 @@ final class TypedSectionFindingsTest extends TestCase
             [['unclosed-code-fence', '/children/0/children/2', 24, 35, 'a.crv']],
         ];
 
-        yield 'a finding outside the section has no path' => [
+        yield 'a finding outside the section is not reported' => [
             "{{ a.crv #intro }}\n",
             "{#intro}\n# Intro\n\nbody\n\n# Other\n\n``` js\nopen\n",
-            [['unclosed-code-fence', null, 33, 44, 'a.crv']],
+            [],
+        ];
+
+        yield 'a finding in a definition the section appends' => [
+            "{{ a.crv #intro }}\n",
+            "{#intro}\n# Intro\n\nbody\n\n# Other\n\n[^n]: {#q}\n    ``` js\n    open\n",
+            [['unclosed-code-fence', '/children/0/children/2/children/0', 39, 63, 'a.crv']],
+        ];
+
+        yield 'a comment in a line block of the section' => [
+            "{{ a.crv #intro }}\n",
+            "{#intro}\n# Intro\n\n::: |\na\n%%%\nc\n:::\n",
+            [['unclosed-comment-fence', '/children/0/children/1/children/1', 26, 31, 'a.crv']],
+        ];
+
+        yield 'a comment in a line block outside the section' => [
+            "{{ a.crv #intro }}\n",
+            "{#intro}\n# Intro\n\n# Other\n\n::: |\na\n%%%\nc\n:::\n",
+            [],
         ];
 
         yield 'a file whose section is missing reports only the failed lookup' => [
@@ -100,22 +118,6 @@ final class TypedSectionFindingsTest extends TestCase
             $diagnostics = $parse->parse($source, $positions)->diagnostics;
             self::assertSame($expected, array_map(self::row(...), $diagnostics));
         }
-    }
-
-    public function testAFindingOutsideTheSectionNamesTheIncludeThatReadIt(): void
-    {
-        $source = "{{ a.crv #t }}\n\n{{ a.crv #t }}\n";
-        $parse = new TypedParse((new OptionsConverter(self::options("{#t}\nx\n\n::: box\nopen\n")))->toInternalFor(['parse', 'resolve']));
-
-        $diagnostics = $parse->parse($source, true)->diagnostics;
-        $unclosed = array_values(array_filter(
-            $diagnostics,
-            static fn (Diagnostic $d): bool => $d->code->value === 'unclosed-container-fence',
-        ));
-        self::assertCount(2, $unclosed);
-        self::assertNull($unclosed[0]->path);
-        self::assertSame(0, $unclosed[0]->includedBy[0]->range->startOffset ?? null);
-        self::assertSame(16, $unclosed[1]->includedBy[0]->range->startOffset ?? null);
     }
 
     /**

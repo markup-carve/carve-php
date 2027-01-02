@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Snippet\IncludedDefinitions;
 use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
@@ -40,7 +41,7 @@ trait DocumentHtml
         }
         $assembly = new DocumentAssembly();
         $sections = $this->o->sections;
-        foreach ($this->documentBlocks($this->doc->children ?? []) as $child) {
+        foreach ($this->flow() as $child) {
             if ($this->templateRun($child, $assembly, $assembly->depth())) {
                 continue;
             }
@@ -145,6 +146,27 @@ trait DocumentHtml
                 yield from $this->documentBlocks($node->children);
             } else {
                 yield $node;
+            }
+        }
+    }
+
+    /**
+     * C2-H-187: a template is read only in the flow of the document, so the snippet definitions of an include in a
+     * container follow the outermost block, where `flatten` writes them too (C2-T-047). C2-N-077: the blocks of an
+     * include outside the profile are not written.
+     *
+     * @return \Generator<\MarkupCarve\Carve\Node>
+     */
+    private function flow(): Generator
+    {
+        $templates = $this->o->roundtrip && $this->o->fragmentTargets?->isBlock !== true
+            && ($this->profile === null || $this->profile->allowsBlockType('include'));
+        $included = new IncludedDefinitions();
+        foreach ($this->documentBlocks($this->doc->children ?? []) as $child) {
+            yield $child;
+
+            if ($templates && $child->kind !== NodeType::SnippetDefinition) {
+                yield from $included->below($child);
             }
         }
     }

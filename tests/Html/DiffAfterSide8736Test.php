@@ -66,6 +66,7 @@ final class DiffAfterSide8736Test extends TestCase
         yield 'a directive behind an included one' => ["a[^1]\n\n{{ body.crv }}\n\n::: footnotes\nown\n:::" . $note];
         yield 'an include in a directive' => ["a[^1]\n\n::: footnotes\n{{ body.crv }}\n\n{{ defs.crv }}\n:::" . $note];
         yield 'an include in a quote' => ["a[^1]\n\n> {{ mark.crv }}" . $note];
+        yield 'included snippets in a list' => ["- {{ snippet.crv }}\n- {{ nest.crv }}\n\n{\$c}: cc\n\nx {{ \$s }}"];
         yield 'abbreviations around an included one' => ["*[A]: aa\n\n{{ abbr.crv }}\n\n*[C]: cc\n\nA B C"];
         yield 'snippets around an included one' => [
             "{\$a}: aa\n\n{{ snippet.crv }}\n\n{\$c}: cc\n\n{{ \$a }} {{ \$s }} {{ \$c }}",
@@ -91,6 +92,14 @@ final class DiffAfterSide8736Test extends TestCase
     public function testAnEditBehindTheDocument(string $source): void
     {
         $this->assertAfterSide($source . "\n\nedit me", $source . "\n\nedit n me");
+    }
+
+    public function testADefinitionThatAnIncludeAddsToAContainerIsMarked(): void
+    {
+        $options = new Options(roundtrip: true);
+        $html = Carve::renderDiff($this->parse("> x\n"), $this->parse("> x\n>\n> {{ snippet.crv }}\n"), $options);
+
+        self::assertStringContainsString("<ins class=\"carve-diff\">\n  <template data-carve-snippets", $html);
     }
 
     private function assertAfterSide(string $before, string $after): void

@@ -618,6 +618,11 @@ final class TypedDegrade
 
     private function captionOf(object $node): ?Caption
     {
+        // C2-N-074: the caption of an expanded include is that of its child.
+        if ($node instanceof IncludeNode && $node->children !== null) {
+            return null;
+        }
+
         return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote
             || $node instanceof Table || $node instanceof FigureGroup || $node instanceof IncludeNode ? $node->caption : null;
     }
